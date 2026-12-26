@@ -1,32 +1,36 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <title>Ferran Maylinch</title>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
-    <link rel="stylesheet" href="/vite-public/css/other.css" />
-    <script src="/vite-public/codemirror/lib/codemirror.js"></script>
-    <link rel="stylesheet" href="/vite-public/codemirror/lib/codemirror.css">
-    <link rel="stylesheet" href="/vite-public/codemirror/theme/panda-syntax.css">
-    <meta property="og:image" content="http://fmaylinch.github.io/assets/may.png" />
-    <meta itemprop="image" content="http://fmaylinch.github.io/assets/may.png">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
-    <script type="module" crossorigin src="/assets/index-CiEEH8Of.js"></script>
-  </head>
-  <body class="is-preload">
-    <div id="app"></div>
-
-    <!-- My scripts -->
-    <script src="https://cdn.jsdelivr.net/npm/lodash@4/lodash.min.js"></script>
-    <script src="/vite-public/js/jquery.min.js"></script>
-    <script src="/vite-public/js/jquery.scrollex.min.js"></script>
-    <script src="/vite-public/js/jquery.scrolly.min.js"></script>
-    <!-- toastr requires jquery -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
-    <script src="/vite-public/js/browser.min.js"></script>
-    <script src="/vite-public/js/breakpoints.min.js"></script>
-    <!-- this is from the original template, also main.js (which was moved to src) -->
-    <script src="/vite-public/js/util.js"></script>
-
-  </body>
-</html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rhythm Heist • Midnight Museum</title>
+<link rel="stylesheet" href="rhythm-heist/game.css">
+</head><body>
+<main>
+<section id="scene">
+<canvas width="1280" height="524" id="board" aria-label="The thief must reach the diamond. A guard aims across the route. A red bullseye controls a laser gate."></canvas>
+<header><div id="brand"><div id="title"><i></i><h1>RHYTHM<br>HEIST</h1><i></i></div><div class="level">01 <b>✦</b> MIDNIGHT MUSEUM</div></div>
+<div class="tools"><div id="score"><canvas id="gem" width="56" height="46"></canvas><span id="loot">0/1</span></div>
+<button id="sound" aria-label="Mute" title="Sound"></button><button id="info" aria-label="How to play" title="How to play">?</button></div></header>
+<div id="outcome" hidden><span id="badge"></span><span id="reason"></span></div>
+</section>
+<section class="deck">
+<div class="message"><div class="msgIcon"></div><span id="status" role="status"></span><button id="hint">Hint</button></div>
+<div class="controls">
+<div class="transport">
+<button id="play"><span></span><strong>PLAY</strong></button>
+<div><button id="reset" title="Reset puzzle" aria-label="Reset puzzle"></button><button id="step" title="Next step" aria-label="Next step"></button></div>
+</div>
+<div id="music" aria-label="Music sequencer"></div>
+</div>
+</section>
+</main>
+<dialog id="guide"><button id="close" aria-label="Close">×</button><small>MIDNIGHT MUSEUM / 01</small><h2>Bad Timing</h2>
+<p>Steal the diamond in 16 steps. Press Play to watch the original heist go wrong.</p>
+<div id="rules"></div>
+<p>Tap a pad in the last row or drag the hi-hat. Each try starts from the same spot. On each step, characters turn, then walk, then fire.</p>
+<p>The guard can shoot the red switch to shut down the lasers.</p>
+<small>Space · Play / pause &nbsp; → · Step &nbsp; R · Reset</small>
+</dialog>
+<img hidden id="sheet" alt="" src="rhythm-heist/sheet.png">
+<img hidden id="sky" alt="" src="rhythm-heist/sky.png">
+<script src="rhythm-heist/sound.js"></script>
+<script src="rhythm-heist/board.js"></script>
+<script src="rhythm-heist/game.js"></script></body></html>
