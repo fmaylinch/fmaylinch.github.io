@@ -87,6 +87,7 @@ const letters='CDEFGAB', names=['C','Dm','Em','F','G','Am','B°'];
 const colors=['#ff445f','#ff8833','#15e8ca','#4695ff','#ffcd24','#b575ff','#ff61b8'];
 const gaps=[[.30,.72],[.48],[.34,.76],[.60],[.32,.74],[.51],[.64]];
 const gapWidth=.052, flight=.64;
+const topSpeed=.22, rampTime=1.15, reboundTime=.235, fallTime=.52;
 const canvas=$('canvas'), ctx=canvas.getContext('2d');
 const pads=names.map((name,i)=>{
   const b=document.createElement('button');
@@ -132,7 +133,10 @@ function playChord(){
   }
 }
 function kick(){
-  for(const b of balls)if(!b.fall&&!b.done&&!b.air)b.air=flight;
+  for(const b of balls)if(!b.fall&&!b.done&&!b.air){
+    b.bounce=0;
+    b.air=flight;
+  }
   if(!audio)return;
   const t=audio.currentTime,o=audio.createOscillator(),v=audio.createGain();
   o.frequency.setValueAtTime(220,t);
@@ -189,7 +193,7 @@ $('#sound').onclick=()=>{
 };
 function reset(){
   clearInput();won=false;
-  balls=names.map(()=>({x:0,v:0,air:0,fall:0,done:false,belt:0}));
+  balls=names.map(()=>({x:0,v:0,air:0,fall:0,bounce:0,done:false,belt:0}));
   $('#win').hidden=true;$('#count').textContent='0 / 7';
   $('#readout').textContent='Hold a chord';
 }
@@ -200,19 +204,30 @@ function update(dt){
   balls.forEach((b,i)=>{
     if(b.done)return;
     const running=driven(i);
-    if(running)b.belt=(b.belt+dt*.22)%1;
+    if(running)b.belt=(b.belt+dt*topSpeed)%1;
+    b.bounce=Math.max(0,b.bounce-dt);
     if(b.fall){
       b.fall=Math.max(0,b.fall-dt);
-      if(!b.fall)b.x=b.restart;
+      if(!b.fall){
+        b.x=b.restart;
+        b.bounce=reboundTime;
+      }
       return;
     }
-    // Friction draws a grounded ball toward the belt speed. Airborne balls coast.
-    if(!b.air)b.v+=((running?.22:0)-b.v)*(1-Math.exp(-dt*5.2));
+    // Limit traction at low speed, then ease into the belt speed.
+    // Airborne balls keep their momentum. Rebounds never block a new kick.
+    if(!b.air){
+      if(running)b.v+=Math.min(topSpeed*dt/rampTime,(topSpeed-b.v)*(1-Math.exp(-dt*4)));
+      else b.v*=Math.exp(-dt*5.2);
+    }
     b.x+=b.v*dt;
-    b.air=Math.max(0,b.air-dt);
+    if(b.air){
+      b.air=Math.max(0,b.air-dt);
+      if(!b.air)b.bounce=reboundTime;
+    }
     if(!b.air)for(const edge of gaps[i]){
       if(b.x>=edge&&b.x<edge+gapWidth){
-        b.fall=.52;b.v=0;b.restart=edge-.22;
+        b.fall=fallTime;b.bounce=0;b.v=0;b.restart=edge-.22;
       }
     }
     if(b.x>=1){
@@ -353,9 +368,11 @@ function draw(){
       }
       c.restore();
     }
-    const jump=4*b.air*(flight-b.air)/flight**2;
-    const r=h*.37*(1+jump*.15)*(b.fall?b.fall/.52:1);
-    const cy=-h*(.18+jump*.94)+(b.fall?(.52-b.fall)*h*1.5:0);
+    // Same gravity as the main arc, with less energy after impact.
+    const jump=4*(b.air*(flight-b.air)+b.bounce*(reboundTime-b.bounce))/flight**2;
+    const drop=b.fall?(1-b.fall/fallTime)**2:0;
+    const r=h*.37*(1+jump*.15)*(1-drop);
+    const cy=-h*(.18+jump*.94)+drop*h*.78;
     if(!b.fall)ellipse(x,h*.23,r*(1.15-.45*jump),r*.36,'#320b3866');
     if(b.v>.03){
       const len=b.v*h*15;
@@ -373,7 +390,7 @@ document.fonts.ready.then(resize);
 let last=performance.now();
 function frame(now){
   let dt=Math.min(.08,(now-last)/1000);last=now;
-  if(!won&&(active>=0||balls.some(b=>b.air||b.fall||b.v>.0001))){
+  if(!won&&(active>=0||balls.some(b=>b.air||b.fall||b.bounce||b.v>.0001))){
     while(dt>0){const step=Math.min(dt,1/120);update(step);dt-=step}
     draw();
   }
