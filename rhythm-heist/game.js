@@ -11,21 +11,39 @@ const paths={
  edit:'M2 22L3 16L15 4L20 9L8 21ZM17 2L19 0L24 5L22 7Z'
 };
 function icon(k){return '<svg aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="evenodd" d="'+paths[k]+'"/></svg>'}
+const chords={};
+const scaleNotes='CDEFGAB', scaleMidi=[60,62,64,65,67,69,71];
+['C','Dm','Em','F','G','Am','B°'].forEach((name,root)=>{
+ const triad=[root,root+2,root+4];
+ chords[name]={
+  notes:triad.map(i=>scaleNotes[i%7]).join(''),
+  midi:triad.map(i=>scaleMidi[i%7]+(i>=7?12:0))
+ }
+});
 const tracks=[
- ['C · MOVE','note','#ff5e8a','C moves the thief forward.'],
- ['E · GUARD','shield','#42dbf6','E moves the guard forward.'],
- ['SNARE','aim','#ffc550','The guard fires straight ahead.'],
- ['HI-HAT','turn','#cc83ff','Turn the guard clockwise.']
+ ['chord','CHORD','note','#ff7397','Play a triad or leave a rest.'],
+ ['kick','KICK','drum','#42dbf6','Play a kick without moving.'],
+ ['snare','SNARE','aim','#ffc550','Fire in the guard’s direction.'],
+ ['hat','HI-HAT','turn','#cc83ff','Switch the guard’s direction.']
 ];
-const first=11, duration=.39, total=16;
-let selected=first, running=false,paused=false, deadline=0, stepStart=-5, hintIndex=0;
+paths.drum='M12 1A11 11 0 1 1 12 23A11 11 0 1 1 12 1M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4M12 9A3 3 0 1 1 12 15A3 3 0 1 1 12 9';
+const duration=.39,total=16;
+function original(){
+ const harmony=['F','','F','','C','','F','','F','','F','','','F','','F'];
+ return harmony.map((chord,i)=>({chord,kick:!!chord,snare:i===7||i===15,hat:i===10}))
+}
+let score, running=false,paused=false,deadline=0,stepStart=-5,hintIndex=0;
 function initial(){return {n:0,cx:0,ex:4,ey:0,turn:false,open:false}}
 let state=initial(),prev=state;
-function events(n,hatStep){return {move:[1,3,5,7,9,11,14,16].includes(n),patrol:n===5,fire:n===8||n===16,rotate:n===hatStep}}
-function advance(old,hatStep){
- const n=old.n+1,f={...old,...events(n,hatStep),n};
- if(f.rotate)f.turn=true;
- if(f.patrol){if(f.turn)f.ex--;else f.ey++}
+function advance(old,step){
+ const notes=chords[step.chord]?.notes||'';
+ const f={...old,n:old.n+1,move:notes.includes('C'),patrol:notes.includes('E'),fire:step.snare,rotate:step.hat};
+ if(f.rotate)f.turn=!f.turn;
+ // The guard stops before the switch or the thief's path.
+ if(f.patrol){
+  if(f.turn)f.ex=Math.max(3,f.ex-1);
+  else f.ey=Math.min(2,f.ey+1)
+ }
  if(f.move)f.cx++;
  if(f.fire){
   if(!f.turn&&f.cx===f.ex)f.fail='shot';
@@ -33,43 +51,65 @@ function advance(old,hatStep){
  }
  if(f.cx===6&&!f.open)f.fail='gate';
  if(f.cx===8&&!f.fail)f.win=true;
+ if(f.n===total&&!f.fail&&!f.win)f.fail='time';
  return f
 }
 const now=()=>audio?audio.currentTime:performance.now()/1000;
 const progress=()=>Math.min(1,Math.max(0,(now()-stepStart)/duration));
-const music=$('music');
-const title='Press Play to watch the heist. Move the hi-hat to change when the guard turns.';
+const music=$('music'),picker=$('picker');
+const title='Tap a chord to change it. Tap a drum pad to add or remove a hit.';
 function tell(txt){$('status').textContent=txt}
 function createDeck(){
  for(const id of ['step','reset','sound'])$(id).innerHTML=icon(id==='sound'?'volume':id);
  music.innerHTML='<div></div>';
- for(let n=1;n<=16;n++)music.innerHTML+='<div data-col="'+n+'" class="num '+(n%4===1?'bar':'')+'">'+n+'</div>';
- tracks.forEach(([label,symbol,col,desc],i)=>{
-  const edit=i===3;
-  $('rules').innerHTML+='<div class="rule"><span style="color:'+col+'">'+label+'</span>'+desc+'</div>';
-  music.innerHTML+='<div title="'+desc+'" class="label '+(edit?'edit':'')+'" style="--color:'+col+'">'+icon(symbol)+label+icon(edit?'edit':'lock')+'</div>';
-  for(let n=1;n<=16;n++){
-   const el=document.createElement(edit?'button':'div');
+ for(let n=1;n<=total;n++)music.insertAdjacentHTML('beforeend','<div data-col="'+n+'" class="num '+(n%4===1?'bar':'')+'">'+n+'</div>');
+ for(const [key,label,symbol,col,desc] of tracks){
+  $('rules').insertAdjacentHTML('beforeend','<div class="rule"><span style="color:'+col+'">'+label+'</span>'+desc+'</div>');
+  music.insertAdjacentHTML('beforeend','<div title="'+desc+'" class="label edit" style="--color:'+col+'">'+icon(symbol)+label+icon('edit')+'</div>');
+  for(let n=1;n<=total;n++){
+   const el=document.createElement('button');
    el.style.setProperty('--color',col);
-   el.className='pad '+(n%4===1?'bar ':'')+(Math.floor((n-1)/4)%2?'alt ':'')+(edit?'edit ':'');
+   el.className='pad edit '+(n%4===1?'bar ':'')+(Math.floor((n-1)/4)%2?'alt ':'');
    el.dataset.col=n;
-   if(edit){el.setAttribute('aria-label','Turn guard at step '+n);el.title='Move hi-hat to step '+n}
-   else{
-    el.classList.toggle('lit',Object.values(events(n,selected))[i]);el.title='Locked · '+desc
-   }
+   el.dataset.track=key;
    music.append(el)
   }
- })
+ }
+ for(const name of [...Object.keys(chords),'']){
+  const option=document.createElement('button');
+  const notes=chords[name]?.notes||'';
+  option.dataset.name=name;
+  option.innerHTML=(name||'Rest')+'<small>'+(notes.split('').join(' ')||'—')+'</small>';
+  option.onclick=()=>{
+   const step=score[+picker.dataset.col-1];
+   picker.close();
+   step.chord=name;
+   edited('chord',+picker.dataset.col)
+  };
+  $('choices').append(option)
+ }
 }
 function update(){
  const f=state;
  for(const el of music.querySelectorAll('[data-col]')){
-  const n=+el.dataset.col;
+  const n=+el.dataset.col,key=el.dataset.track;
   el.classList.toggle('now',n===f.n);el.classList.toggle('failed',!!f.fail);
-  if(el.matches('button')){
-   el.classList.toggle('lit',selected===n);el.setAttribute('aria-pressed',selected===n);
-   el.innerHTML=selected===n?icon('turn'):''
+  if(!key)continue;
+  const value=score[n-1][key];
+  if(el.dataset.value===String(value))continue;
+  el.dataset.value=value;
+  const [,label,symbol]=tracks.find(t=>t[0]===key);
+  el.classList.toggle('lit',!!value);
+  if(key==='chord'){
+   el.textContent=value||'·';
+   el.title='Step '+n+' · '+(value?value+' ('+chords[value].notes.split('').join(' ')+')':'Rest')+' · Edit chord';
+   el.setAttribute('aria-haspopup','dialog')
+  }else{
+   el.setAttribute('aria-pressed',String(value));
+   el.innerHTML=value?icon(symbol):'';
+   el.title=label+' · Step '+n
   }
+  el.setAttribute('aria-label',el.title)
  }
  $('play').classList.toggle('playing',running);
  $('play').querySelector('strong').textContent=running?'PAUSE':paused?'RESUME':f.win||f.fail?'REPLAY':'PLAY';
@@ -77,24 +117,50 @@ function update(){
  $('outcome').hidden=!f.win&&!f.fail;
  $('outcome').classList.toggle('won',!!f.win);
  $('badge').textContent=f.win?'PERFECT HEIST':'HEIST FAILED';
- $('reason').textContent=f.win?'Diamond secured!':'Step '+f.n+(f.fail==='shot'?' · Caught in the crossfire':' · Lasers still active');
+ const reason={shot:'Caught in the crossfire',gate:'Lasers still active',time:'Out of steps'};
+ $('reason').textContent=f.win?'Diamond secured!':'Step '+f.n+' · '+(reason[f.fail]||'')
 }
 function rewind(){
  running=paused=false;state=prev=initial();stepStart=-5;update()
 }
-function edit(n){
- unlock();selected=n;rewind();hat();tell('Hi-hat on step '+n+'. Press Play to test your remix.')
+function edited(key,n){
+ unlock();rewind();
+ const value=score[n-1][key];
+ if(value)playStep({[key]:value});
+ const chord=chords[value];
+ const description=key==='chord'?(chord?value+' · '+chord.notes.split('').join(' '):'Rest'):
+  tracks.find(t=>t[0]===key)[1]+(value?' on':' off');
+ tell('Step '+n+' · '+description+'. Press Play to test your score.')
+}
+function edit(el){
+ if(running)toggle();
+ const n=+el.dataset.col,key=el.dataset.track,step=score[n-1];
+ if(key==='chord'){
+  $('pickTitle').textContent='Step '+n+' · Chord';
+  picker.dataset.col=n;
+  for(const option of $('choices').children)option.setAttribute('aria-pressed',option.dataset.name===step.chord);
+  picker.showModal();
+  picker.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+ }else{
+  step[key]=!step[key];
+  edited(key,n)
+ }
 }
 function next(){
- prev=state;state=advance(state,selected);stepStart=now();playStep(state);
+ const step=score[state.n];
+ prev=state;state=advance(state,step);stepStart=now();playStep(step);
  if(state.fail||state.win){
   running=paused=false;
-  tell(state.win?'You stole the diamond! Replay your remix or reset the heist.':state.fail==='shot'?'The guard shot the thief. Tap an earlier hi-hat pad to turn him sooner.':'The shot missed the switch. Let the guard walk before he turns.')
- }else if(state.open)tell('Bullseye! The lasers are off.')
- else if(state.rotate)tell('The hi-hat turned the guard clockwise.')
- else if(state.patrol)tell('The E note moved the guard one tile.')
- else if(state.n===1)tell('Each C moves the thief. Watch where the guard aims.')
- else if(state.fire)tell('The guard missed the red switch.')
+  const messages={shot:'Turn the guard with a hi-hat before the snare fires.',gate:'Aim at the red switch and fire before the thief reaches the lasers.',time:'Use eight chords containing C to reach the diamond.'};
+  tell(state.win?'Diamond secured! Replay your score or reset the heist.':messages[state.fail])
+ }else if(!prev.open&&state.open)tell('Bullseye! The lasers are off.')
+ else if(state.fire)tell('The guard fired a shot.')
+ else if(state.rotate)tell('The hi-hat changed the guard’s direction.')
+ else if(step.chord){
+  const notes=chords[step.chord].notes;
+  const action=state.move?(state.patrol?'Thief and guard':'Thief'):state.patrol?'Guard':'Music only';
+  tell(step.chord+' · '+notes.split('').join(' ')+' · '+action)
+ }else tell('Step '+state.n+(step.kick?' · Kick':' · Rest'));
  update()
 }
 function tick(){
@@ -113,38 +179,43 @@ function single(){
  unlock();if(state.fail||state.win)rewind();
  running=false;paused=true;next()
 }
-function reset(){selected=first;hintIndex=0;rewind();tell(title)}
-const hints=['The snare fires on step 8. Aim the guard at the red switch.','Let the guard walk on step 5, then turn him before the shot.','Try placing the purple hi-hat on step 7.'];
+function reset(){score=original();hintIndex=0;rewind();tell(title)}
+const hints=['C moves the thief. E moves the guard. A C major chord moves both.','Move the guard one tile down, then turn him and fire at the switch.','From Reset, drag the hi-hat from step 11 to step 7.'];
 $('play').onclick=toggle;$('step').onclick=single;$('reset').onclick=reset;
 $('hint').onclick=()=>{if(running)toggle();tell(hints[hintIndex++%hints.length])};
 $('sound').onclick=()=>{unlock();soundOn()};
 $('info').onclick=()=>{if(running)toggle();$('guide').showModal()};
 $('close').onclick=()=>$('guide').close();
-$('guide').onclick=e=>{if(e.target===$('guide')&&!$('guide').matches(':hover'))$('guide').close()};
-let dragging=null;
-function nearest(x){
- return [...music.querySelectorAll('button')].map(b=>b.getBoundingClientRect()).reduce((best,r,i)=>{
-  const dist=Math.abs(x-r.left-r.width/2);
-  return dist<best.dist?{n:i+1,dist}:best
- },{dist:Infinity}).n
-}
+picker.querySelector('.dismiss').onclick=()=>picker.close();
+for(const modal of [picker,$('guide')])modal.onclick=e=>{
+ if(e.target===modal&&!modal.matches(':hover'))modal.close()
+};
+let drag=null,moved=null;
 music.addEventListener('pointerdown',e=>{
+ moved=null;
  const pad=e.target.closest('button');
- if(!pad||e.button!==0)return;
- dragging=e.pointerId;music.setPointerCapture(dragging);
- if(running)toggle()
+ if(!pad||e.button!==0||drag||!pad.classList.contains('lit'))return;
+ drag={id:e.pointerId,pad,x:e.clientX};
+ pad.setPointerCapture(e.pointerId)
 });
-music.addEventListener('pointermove',e=>{
- if(e.pointerId===dragging){
-  const n=nearest(e.clientX);
-  if(selected!==n){selected=n;update()}
- }
+music.addEventListener('pointercancel',()=>{drag=null});
+music.addEventListener('pointerup',e=>{
+ if(e.pointerId!==drag?.id)return;
+ const {pad,x}=drag;drag=null;
+ if(Math.abs(x-e.clientX)<8)return;
+ const key=pad.dataset.track;
+ const pads=[...music.querySelectorAll('button[data-track="'+key+'"]')];
+ const distance=b=>{const r=b.getBoundingClientRect();return Math.abs(e.clientX-r.left-r.width/2)};
+ const target=pads.reduce((a,b)=>distance(a)<distance(b)?a:b);
+ if(target===pad)return;
+ const from=score[+pad.dataset.col-1],to=score[+target.dataset.col-1];
+ [from[key],to[key]]=[to[key],from[key]];
+ edited(key,+target.dataset.col);
+ moved=pad;
 });
-music.addEventListener('pointerup',e=>{if(e.pointerId===dragging){dragging=null;edit(nearest(e.clientX))}});
-music.addEventListener('pointercancel',()=>{dragging=null;rewind()});
-music.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)edit(+b.dataset.col)});
+music.addEventListener('click',e=>{const pad=e.target.closest('button');if(pad&&(pad!==moved||e.detail===0))edit(pad);moved=null});
 window.addEventListener('keydown',e=>{
- if($('guide').open||e.altKey||e.ctrlKey||e.metaKey)return;
+ if($('guide').open||picker.open||e.altKey||e.ctrlKey||e.metaKey)return;
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}
  if(e.code==='ArrowRight'){e.preventDefault();single()}
  if(e.code==='KeyR')reset()

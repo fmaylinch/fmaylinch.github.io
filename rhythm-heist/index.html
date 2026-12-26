@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rhythm Heist • Midnight Museum</title>
-<link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="game.css?v=chords1">
 <script>if(self!==top)document.documentElement.classList.add("embedded")</script>
 <style>.embedded main{width:100%;max-width:none}.embedded body{min-height:0;display:block}</style>
 </head><body>
@@ -24,15 +24,21 @@
 </div>
 </section>
 </main>
-<dialog id="guide"><button id="close" aria-label="Close">×</button><small>MIDNIGHT MUSEUM / 01</small><h2>Bad Timing</h2>
-<p>Steal the diamond in 16 steps. Press Play to watch the original heist go wrong.</p>
+<dialog id="picker" aria-labelledby="pickTitle">
+<button class="dismiss" aria-label="Close chord picker">×</button>
+<h2 id="pickTitle"></h2>
+<div id="choices"></div>
+<p><span>C</span> moves the thief · <span>E</span> moves the guard</p>
+</dialog>
+<dialog id="guide"><button id="close" aria-label="Close">×</button><small>MIDNIGHT MUSEUM / 01</small><h2>How to play</h2>
+<p>Steal the diamond in 16 steps. Tap a chord pad to pick three notes or a rest. Tap drum pads to toggle hits. Drag a lit pad to move it.</p>
 <div id="rules"></div>
-<p>Tap a pad in the last row or drag the hi-hat. Each try starts from the same spot. On each step, characters turn, then walk, then fire.</p>
-<p>The guard can shoot the red switch to shut down the lasers.</p>
+<p>C moves the thief. E moves the guard. C major plays C, E and G, so both move. Other notes only make music.</p>
+<p>Each step goes in order. Turn, walk, then fire. Aim the guard at the red switch to disable the lasers. Reset restores the original score.</p>
 <small>Space · Play / pause &nbsp; → · Step &nbsp; R · Reset</small>
 </dialog>
 <img hidden id="sheet" alt="" src="sheet.png">
 <img hidden id="sky" alt="" src="sky.png">
-<script src="sound.js"></script>
-<script src="board.js"></script>
-<script src="game.js"></script></body></html>
+<script src="sound.js?v=chords1"></script>
+<script src="board.js?v=chords1"></script>
+<script src="game.js?v=chords1"></script></body></html>

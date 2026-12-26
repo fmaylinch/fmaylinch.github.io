@@ -30,20 +30,15 @@ function voice(freq,type,amp,length,delay=0,end=null){
  env.gain.exponentialRampToValueAtTime(.0001,start+length);env.connect(bus);
  inst.start(start);inst.stop(start+length)
 }
-function hat(){voice(8000,'noise',.5,.115);voice(6410,'square',.045,.088)}
-function pluck(n,a,d=.45,delay=0){
- const freq=440*2**((n-69)/12);
- voice(freq,'triangle',a,d,delay);voice(freq*3,'sine',a*.25,d*.36,delay)
-}
-function playStep(f){
- if(f.move){pluck(36,.57,.53);voice(149,'sine',.42,.19,0,58)}
- if(f.patrol)pluck(52,.4,.52);
- if(f.rotate)hat();
- if(f.fire){voice(1170,'noise',.61,.21);voice(250,'triangle',.38,.21,0,103)}
- // Extra unassigned pitches in the locked score voice the chords.
- const keys=[[55,63,70],[74],[],[65,70],[55,62,69],[],[58,65,74],[],[55,63,70],[77],[],[62,70,74],[53,63,69],[67],[70],[55,63,74]];
- for(const n of keys[f.n-1])pluck(n,.16,.63)
- if(f.fail)voice(370,'triangle',.48,.57,.09,48);
- if(f.open&&!prev.open)voice(950,'sine',.18,.2,.05,1600)
- if(f.win)[72,79,84,86,91].forEach((n,j)=>pluck(n,.23,.85,.12+j*.086))
+function playStep(step){
+ if(!audio||muted)return;
+ // Every voice has a corresponding pad. A chord starts all three notes at once.
+ if(step.chord){
+  for(const midi of chords[step.chord].midi){
+   voice(440*2**((midi-69)/12),'triangle',.29,.38)
+  }
+ }
+ if(step.kick)voice(149,'sine',.54,.21,0,52);
+ if(step.snare){voice(1170,'noise',.61,.21);voice(250,'triangle',.38,.21,0,103)}
+ if(step.hat){voice(8000,'noise',.5,.115);voice(6410,'square',.045,.088)}
 }

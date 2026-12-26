@@ -134,13 +134,13 @@ function draw(t){
  }
  gate(!f.open,t);
  oval(u,v,34,11,'#08172da6');
- sprite(turned?4:3,u,v+3-(walk&&prev.ey!==f.ey?Math.sin(ease*Math.PI)*8:0),89);
- if(f.turn&&prev.turn!==f.turn&&frac<.85){
+ sprite(turned?4:3,u,v+3-(walk&&(prev.ey!==f.ey||prev.ex!==f.ex)?Math.sin(ease*Math.PI)*8:0),89);
+ if(prev.turn!==f.turn&&frac<.85){
   g.font="38px J";g.fillStyle='#ffcbff';g.fillText('↻',u+31,v-68)
  }
  const walking=walk&&prev.cx!==f.cx;
  oval(x,y,38,11,'#031427ad');
- if(!f.fail||frac<.6||f.fail==='gate')sprite(walking?1:f.win?2:0,x-14,y+3-(walking?Math.sin(ease*Math.PI)*11:0)-(f.win?19+7*Math.sin(t/114):0),88);
+ if(f.fail!=='shot'||frac<.6)sprite(walking?1:f.win?2:0,x-14,y+3-(walking?Math.sin(ease*Math.PI)*11:0)-(f.win?19+7*Math.sin(t/114):0),88);
  if(shot){
   let a=[u+(turned?-26:26),v-30],b=turned?[ex,ey-34]:f.fail==='shot'?[x,y-36]:[ex,ey-30];
   line(a,b,'#ff452ccc',7);line(a,b,'#fff5b4',3);sparkle(...a,21,'#ffe27b');sparkle(...b,30,'white')
@@ -149,3 +149,4 @@ function draw(t){
  if(f.win)for(let j=0;j<45;j++){const h=t/1150+j*.61803,a=j*2.4;g.fillStyle=['#7bfff5','#ffdb75','#ff588c'][j%3];g.fillRect(gx+Math.cos(a)*(40+j*2),gy-128+h%1*195,5,7)}
  requestAnimationFrame(draw)
 }
+
