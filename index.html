@@ -28,11 +28,13 @@ canvas{display:block;width:100%;height:100%}
 .status:before,.status:after{content:'';flex:1;height:2px;background:linear-gradient(90deg,transparent,#ae459b);margin:0 .7em}
 .status:after{transform:rotate(180deg)}
 .status b{color:#1b0925;border-radius:.35em;min-width:1.75em;text-align:center;padding:.1em}
-#pads{display:grid;grid-template-columns:repeat(7,1fr) 1.68fr;gap:1cqw;padding:0 1% .6cqw}
-#pads button{font-size:min(4cqw,7vh);line-height:1;flex-direction:column;gap:.1em;font-style:italic;letter-spacing:-.05em}
+#pads{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 1.58fr 1.58fr;gap:1cqw;padding:0 1% .6cqw}
+#pads button{font-size:min(3.65cqw,7vh);line-height:1;flex-direction:column;gap:.1em;font-style:italic;letter-spacing:-.05em}
 small{font-size:.46em;letter-spacing:.03em;opacity:.8}
 #pads .on{background:linear-gradient(#70ffec,#18ebbd);box-shadow:0 0 1.6cqw #00ffd688,inset 0 2px 4px white,0 .25cqw #008887;color:#181229;transform:translateY(.32cqw)}
-#pads #kick{background:linear-gradient(#ffab18,#ff6310);box-shadow:inset 0 2px 4px #fff8,0 .45cqw #b43609,0 .6cqw #701437,0 0 2cqw #ff70263b;color:white;text-shadow:0 2px #c64610;font-size:min(3.5cqw,6vh)}
+#pads #kick{background:linear-gradient(#ffab18,#ff6310);box-shadow:inset 0 2px 4px #fff8,0 .45cqw #b43609,0 .6cqw #701437,0 0 2cqw #ff70263b;color:white;text-shadow:0 2px #c64610;font-size:min(2.85cqw,5.5vh)}
+#pads #snare{background:linear-gradient(#fb71d4,#d72785);box-shadow:inset 0 2px 4px #fff8,0 .45cqw #95114e,0 .6cqw #701437,0 0 2cqw #ff26d63b;color:white;text-shadow:0 2px #b22270;font-size:min(2.85cqw,5.5vh)}
+#pads #snare.on{filter:brightness(1.3);box-shadow:0 0 2cqw #ff65db}
 #pads #kick.on{filter:brightness(1.3);box-shadow:0 0 2cqw #ff8c00}
 #kick div{display:flex;align-items:center;gap:.16em}
 #kick svg{width:1.05em}
@@ -47,16 +49,16 @@ h1{font-size:7.6cqw}
 #score{font-size:4cqw}
 aside{gap:1.5cqw}
 .status{font-size:4.2cqw}
-#pads{grid-template-columns:repeat(7,1fr);grid-template-rows:1.12fr 1fr;gap:2.8cqw 1cqw}
-#pads button{font-size:6cqw;border-radius:2.7cqw;gap:.15em}
-#pads #kick{grid-column:1/-1;font-size:7cqw;flex-direction:row;gap:.6em}
-#kick small{display:none}
+#pads{grid-template-columns:repeat(14,minmax(0,1fr));grid-template-rows:1.12fr 1fr;gap:2.8cqw 1cqw}
+#pads button{grid-column:span 2;font-size:6cqw;border-radius:2.7cqw;gap:.15em}
+#pads #kick,#pads #snare{grid-column:span 7;font-size:7cqw;flex-direction:row;gap:.6em}
+#kick small,#snare small{display:none}
 footer{font-size:clamp(11px,3.3cqw,18px)}
 }
 @media(max-height:500px) and (orientation:landscape){
 main{height:96dvh;width:98vw;grid-template-rows:13% 1fr 10% 19%}
 footer{display:none}
-#pads button{font-size:8vh}
+#pads button{font-size:min(7.5vh,3.8cqw)}
 }
 </style>
 </head>
@@ -77,8 +79,9 @@ footer{display:none}
 <div class="status bold" id="readout"></div>
 <div id="pads">
 <button id="kick"><small>SPACE</small><div>KICK<svg viewBox="0 0 32 28"><path d="M2 23Q12 -14 28 17" stroke-dasharray="2 5"/><path d="M20 15l9 5 1-10M21 25h10"/></svg></div></button>
+<button id="snare" title="Jump the current chord"><small>S</small>SNARE</button>
 </div>
-<footer>Hold a chord to roll <i>✦</i> Tap Kick to jump the gaps</footer>
+<footer>Kick jumps all lanes <i>✦</i> Snare jumps your chord <i>✦</i> Tap again on landing for 2× height</footer>
 </main>
 <script>
 'use strict';
@@ -86,8 +89,9 @@ const $=s=>document.querySelector(s);
 const letters='CDEFGAB', names=['C','Dm','Em','F','G','Am','B°'];
 const colors=['#ff445f','#ff8833','#15e8ca','#4695ff','#ffcd24','#b575ff','#ff61b8'];
 const gaps=[[.30,.72],[.48],[.34,.76],[.60],[.32,.74],[.51],[.64]];
-const gapWidth=.052, flight=.64;
-const topSpeed=.22, rampTime=1.15, reboundTime=.235, fallTime=.52;
+const gapWidth=i=>i===3?.17:.052;
+const flight=.64, boostedFlight=flight*Math.SQRT2;
+const topSpeed=.44, rampTime=1.15, reboundTime=.235, fallTime=.52;
 const canvas=$('canvas'), ctx=canvas.getContext('2d');
 const pads=names.map((name,i)=>{
   const b=document.createElement('button');
@@ -132,11 +136,41 @@ function playChord(){
     }
   }
 }
-function kick(){
-  for(const b of balls)if(!b.fall&&!b.done&&!b.air){
+function jump(snare){
+  balls.forEach((b,i)=>{
+    if(b.fall||b.done||b.air||(snare&&!driven(i)))return;
+    // At constant gravity the peak height scales with flight time squared.
+    b.duration=b.bounce&&b.canBoost?boostedFlight:flight;
+    b.air=b.duration;
     b.bounce=0;
-    b.air=flight;
+    b.canBoost=false;
+  });
+  if(snare)playSnare();
+  else playKick();
+}
+let snareNoise;
+function playSnare(){
+  if(!audio)return;
+  const t=audio.currentTime;
+  if(!snareNoise){
+    snareNoise=audio.createBuffer(1,Math.ceil(audio.sampleRate*.23),audio.sampleRate);
+    const samples=snareNoise.getChannelData(0);
+    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
   }
+  const noise=audio.createBufferSource(),filter=audio.createBiquadFilter(),env=audio.createGain();
+  noise.buffer=snareNoise;
+  filter.type='highpass';filter.frequency.value=1300;
+  env.gain.setValueAtTime(.42,t);
+  env.gain.exponentialRampToValueAtTime(.001,t+.22);
+  noise.connect(filter).connect(env).connect(output);noise.start(t);
+  const drum=audio.createOscillator(),body=audio.createGain();
+  drum.frequency.setValueAtTime(235,t);
+  drum.frequency.exponentialRampToValueAtTime(155,t+.07);
+  body.gain.setValueAtTime(.38,t);
+  body.gain.exponentialRampToValueAtTime(.001,t+.13);
+  drum.connect(body).connect(output);drum.start(t);drum.stop(t+.14);
+}
+function playKick(){
   if(!audio)return;
   const t=audio.currentTime,o=audio.createOscillator(),v=audio.createGain();
   o.frequency.setValueAtTime(220,t);
@@ -149,6 +183,7 @@ function kick(){
 function sync(){
   const pressed=[...held.values()];
   $('#kick').classList.toggle('on',pressed.includes(7));
+  $('#snare').classList.toggle('on',pressed.includes(8));
   const next=pressed.filter(n=>n<7).pop()??-1;
   if(active===next)return;
   active=next;
@@ -161,11 +196,11 @@ function sync(){
 function press(id,n){
   if(won||held.has(id))return;
   enableAudio();held.set(id,n);sync();
-  if(n===7)kick();
+  if(n===7||n===8)jump(n===8);
 }
 function release(id){if(held.delete(id))sync()}
 function clearInput(){held.clear();sync()}
-[...pads,$('#kick')].forEach((el,i)=>{
+[...pads,$('#kick'),$('#snare')].forEach((el,i)=>{
   el.onpointerdown=e=>{
     if(e.button!==0)return;
     e.preventDefault();el.setPointerCapture(e.pointerId);
@@ -176,7 +211,7 @@ function clearInput(){held.clear();sync()}
 });
 window.onkeydown=e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
-  const n='1234567 '.indexOf(e.key);
+  const n='1234567 s'.indexOf(e.key.toLowerCase());
   if(n>=0&&e.key.length===1){
     e.preventDefault();if(!e.repeat)press(e.code,n);
   }
@@ -193,7 +228,7 @@ $('#sound').onclick=()=>{
 };
 function reset(){
   clearInput();won=false;
-  balls=names.map(()=>({x:0,v:0,air:0,fall:0,bounce:0,done:false,belt:0}));
+  balls=names.map(()=>({x:0,v:0,air:0,duration:flight,canBoost:false,fall:0,bounce:0,done:false,belt:0}));
   $('#win').hidden=true;$('#count').textContent='0 / 7';
   $('#readout').textContent='Hold a chord';
 }
@@ -223,11 +258,11 @@ function update(dt){
     b.x+=b.v*dt;
     if(b.air){
       b.air=Math.max(0,b.air-dt);
-      if(!b.air)b.bounce=reboundTime;
+      if(!b.air){b.bounce=reboundTime;b.canBoost=true}
     }
     if(!b.air)for(const edge of gaps[i]){
-      if(b.x>=edge&&b.x<edge+gapWidth){
-        b.fall=fallTime;b.bounce=0;b.v=0;b.restart=edge-.22;
+      if(b.x>=edge&&b.x<edge+gapWidth(i)){
+        b.fall=fallTime;b.bounce=0;b.canBoost=false;b.v=0;b.restart=edge-.22;
       }
     }
     if(b.x>=1){
@@ -266,10 +301,10 @@ function resize(){
   canvas.width=W*scale;canvas.height=H*scale;
   board=document.createElement('canvas');board.width=canvas.width;board.height=canvas.height;
   c=board.getContext('2d');c.scale(scale,scale);
-  row=H/8.19;
+  row=H/9;
   const compact=W/H<1.6;
   lanes=balls.map((b,i)=>{
-    const y=row*(1.38+i),h=Math.min(row*.707,W*.091),left=W*.035+(6-i)*Math.min(row*.13,W*.006);
+    const y=row*(2.19+i),h=Math.min(row*.707,W*.091),left=W*.035+(6-i)*Math.min(row*.13,W*.006);
     const right=W-left*.76, span=right-left;
     const start=left+span*(compact?.20:.148),end=right-h*.68;
     const slope=-row*.33/W, shear=compact?-.15:-.45;
@@ -277,7 +312,7 @@ function resize(){
     let a=left;
     for(const g of gaps[i]){
       const x=start+g*(end-start);
-      parts.push([a,x]);a=x+gapWidth*(end-start);
+      parts.push([a,x]);a=x+gapWidth(i)*(end-start);
     }
     parts.push([a,right]);
     return {y,h,left,right,start,end,slope,shear,parts};
@@ -369,19 +404,23 @@ function draw(){
       c.restore();
     }
     // Same gravity as the main arc, with less energy after impact.
-    const jump=4*(b.air*(flight-b.air)+b.bounce*(reboundTime-b.bounce))/flight**2;
+    const jump=4*(b.air*(b.duration-b.air)+b.bounce*(reboundTime-b.bounce))/flight**2;
     const drop=b.fall?(1-b.fall/fallTime)**2:0;
     const r=h*.37*(1+jump*.15)*(1-drop);
     const cy=-h*(.18+jump*.94)+drop*h*.78;
     if(!b.fall)ellipse(x,h*.23,r*(1.15-.45*jump),r*.36,'#320b3866');
     if(b.v>.03){
-      const len=b.v*h*15;
+      const len=b.v*h*9;
       c.fillStyle=gradient(x-len,0,x,0,'#ffffff00','#ffffffcc');
       for(let j=-1;j<=1;j++)c.fillRect(x-len,cy+j*r*.37,len,r*.14);
     }
     const g=c.createRadialGradient(x-r*.35,cy-r*.5,0,x,cy,r);
     g.addColorStop(0,'white');g.addColorStop(.58,'#fffef7');g.addColorStop(.91,'#ffeced');g.addColorStop(1,col);
-    c.shadowColor='white';c.shadowBlur=scale*r*.8;
+    if(b.bounce&&b.canBoost){
+      c.beginPath();c.arc(x,cy,r*1.28,0,Math.PI*2);
+      c.strokeStyle='#ffdc43';c.lineWidth=h*.08;c.stroke();
+    }
+    c.shadowColor=b.air&&b.duration>flight?'#ffcd19':'white';c.shadowBlur=scale*r*.8;
     ellipse(x,cy,r,r,g);c.restore();
   });
 }
