@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ferran Maylinch — Senior software engineer</title>
-<meta name="description" content="Ferran Maylinch, senior software engineer. Play Chord Bots, a music puzzle where live chords move colorful robots.">
+<meta name="description" content="Ferran Maylinch, senior software engineer. Play Beat Shift, a live rhythm game with chords, melody and drums.">
 <style>
 *{box-sizing:border-box}
 :root{--ink:#191a38;--accent:#ce4223;--line:#c4c6d6;--muted:#494c68}
@@ -48,7 +48,7 @@ footer a{color:var(--ink)}
  .heading>svg{width:38px;height:33px}
  .heading a{font-size:13px;gap:4px}
  .frame{padding:4px;border-radius:11px}
- iframe{aspect-ratio:var(--narrow,.66);border-radius:7px}
+ iframe{aspect-ratio:var(--narrow,.68);border-radius:7px}
  footer{margin-top:20px;gap:12px}
 }
 @media(max-width:470px){.heading a span{display:none}.heading a{padding:12px 6px}.heading a svg{width:21px;height:21px}}
@@ -79,19 +79,19 @@ footer a{color:var(--ink)}
 <path d="M6 10h2v2h2v2H8v2H6v-2H4v-2h2Z"/>
 <path fill="#fff5c0" d="M19 11h2v2h-2zM16 13h2v2h-2z"/>
 </svg>
-<div><p class="kicker">Playable experiment</p><h2 id="experiment">Chord Bots</h2></div>
-<a href="./chord-bots/" target="_blank" rel="noopener" aria-label="Open Chord Bots in a new tab"><span>Open game</span><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" style="fill:none;stroke:currentColor;stroke-width:2"><path d="M8 3H3v14h14v-5M10 2h8v8M18 2 9 11"/></svg></a>
+<div><p class="kicker">Playable experiment</p><h2 id="experiment">Beat Shift</h2></div>
+<a href="./beat-shift/" target="_blank" rel="noopener" aria-label="Open Beat Shift in a new tab"><span>Open game</span><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" style="fill:none;stroke:currentColor;stroke-width:2"><path d="M8 3H3v14h14v-5M10 2h8v8M18 2 9 11"/></svg></a>
 </div>
-<div class="frame"><iframe title="Chord Bots — Loading Dock music puzzle" src="./chord-bots/" allow="autoplay"></iframe></div>
-<footer><p>Play chords to move the robots. Use Kick and Snare to turn them.</p><a href="./rhythm-heist/">Rhythm Heist →</a><a href="./chord-shift/">Try Chord Shift →</a></footer>
+<div class="frame"><iframe title="Beat Shift — Home Run rhythm game" src="./beat-shift/" allow="autoplay"></iframe></div>
+<footer><a href="./experiments/">Other experiments →</a></footer>
 </section>
 </main>
 <script>
 const game=document.querySelector('iframe');
 document.addEventListener('keydown',e=>{
-  if(!/^[1-7szr]$/i.test(e.key)||e.target.closest('input,textarea,[contenteditable]'))return;
+  if(e.target.closest('input,textarea,[contenteditable],a,button'))return;
   const r=game.getBoundingClientRect();
-  if(r.top<innerHeight*.8&&r.bottom>innerHeight*.2)game.contentWindow.onKey?.(e);
+  if(r.top<innerHeight*.7&&r.bottom>innerHeight*.3)game.contentWindow.onKey?.(e);
 });
 game.addEventListener('load',()=>{
   const board=game.contentDocument.querySelector('main');

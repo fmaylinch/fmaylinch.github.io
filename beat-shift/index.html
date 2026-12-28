@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>Beat Shift · Home Run</title>
+<link rel="stylesheet" href="style.css">
+<script>if(self!==top)document.documentElement.className="embedded"</script>
+</head>
+<body>
+<main>
+<div class="case">
+<header>
+<h1><svg viewBox="0 0 42 32" aria-hidden="true"><path d="M1 1h16L4 31H0V20ZM21 1h8L16 31H8ZM33 1h9v4L31 31H20Z"/></svg>BEAT SHIFT</h1>
+<strong>01　HOME RUN</strong>
+<b>84 BPM</b>
+<button id="help" aria-label="How to play">?</button>
+<button id="reset" title="Reset (R)" aria-label="Reset game">↺</button>
+<button id="play">▶︎ Play</button>
+</header>
+<section>
+<div class="hud">
+<div id="call" role="status"><small id="tag"></small><strong id="prompt"></strong><small id="detail"></small></div>
+<div class="stats"><div id="stars"></div><b id="score"></b></div>
+</div>
+<div id="meters"><span id="cadence"></span><span id="drums"></span><span id="melody"></span></div>
+<div class="grid">
+<div class="labels"><b id="bar">BAR 1</b><span>Chords</span><span>Melody</span><span>Kick</span><span>Snare</span></div>
+<div id="viewport"><div id="scroll"></div></div>
+<div id="cursor"></div>
+</div>
+<div id="finish" hidden>
+<small>HOME RUN · RESULTS</small>
+<h2 id="rating"></h2>
+<div id="earned"></div>
+<div id="summary"></div>
+<button id="again">Play again</button>
+</div>
+</section>
+<div class="keys">
+<div class="bank">
+<div class="caption"><b>QUEUE CHORDS</b><span id="capacity"></span><button id="undo" aria-label="Remove last queued chord" title="Undo last beat (Backspace)">⌫ Undo</button><button id="clear">Clear</button></div>
+<div id="chords" class="row"></div>
+<div class="caption"><b>PLAY MELODY</b><span id="feedback" aria-live="polite"></span></div>
+<div id="notes" class="row"></div>
+</div>
+<div class="percussion">
+<button id="kick" class="pad"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="31" r="25"/><circle cx="32" cy="31" r="20"/><path d="M12 47 7 57M52 47l5 10M32 57V40"/><circle cx="32" cy="38" r="3" fill="currentColor"/></svg><span>KICK<small>SPACE</small></span></button>
+<button id="snare" class="pad"><svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="32" rx="26" ry="10"/><path d="M6 32v15a26 10 0 0 0 52 0V32M16 40v14m11-12v14m11-14v14m11-16v14M31 33 8 5m27 28L56 4"/></svg><span>SNARE<small>SHIFT</small></span></button>
+</div>
+</div>
+</div>
+<dialog id="guide">
+<button id="close" aria-label="Close">×</button>
+<h2>Home Run</h2>
+<p>Four bars at 84 BPM. Press Play for a four-beat count-in. Hit each target as its center crosses the white line.</p>
+<p><b>Chords · 1–7</b> Queue a beat per tap, up to eight beats ahead. Repeats sustain. Tap a queued beat to replace it, or use Undo to remove the last beat.</p>
+<p>Land <b>G → C</b> across bars 1–2 and 3–4. Each resolution earns 150 points. The other chords are yours to choose.</p>
+<p><b>Melody · A S D F G H J</b> Play G, E, C in bars 2 and 4 for 50 points per note.</p>
+<p><b>Kick · Space</b> on 1 and 3. <b>Snare · Shift</b> on 2 and 4. Each beat earns 25 points. Watch the live challenge for a change. A striped × means stay silent on that beat.</p>
+<p>Use Enter to play or pause and R to reset. Stars unlock at 500, 750 and 950 points.</p>
+</dialog>
+</main>
+<script src="game.js"></script>
+</body></html>
