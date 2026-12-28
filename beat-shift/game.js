@@ -279,8 +279,28 @@ function meters(){
  $('#drums').textContent=level.repeat?'Drums '+percussion+'/200':'Drums '+count('drum')+'/16';
  $('#melody').textContent='Melody  '+count('note')+'/6'
 }
+const drumPads={kick:$('#kick'),snare:$('#snare')};
 function drumAt(n){
- return n===challenge?.when&&challenge.swap&&current>=challenge.when-4?challenge.swap:level.drums[n]
+ if(level.repeat)return ['kick',null,'snare',null][n%4];
+ if(n===challenge.when&&current>=challenge.when-4)return challenge.swap||null;
+ return level.drums[n]
+}
+// Use the same audio-clock position as the playhead. Ease in before the
+// beat, peak on it, then fade out before the next cue starts.
+function lightDrums(at){
+ const lead=.64, tail=.36;
+ const n=Math.floor(at+lead);
+ const key=n>=0&&n<total?drumAt(n):null;
+ const distance=at<n?(n-at)/lead:(at-n)/tail;
+ const light=(1+Math.cos(Math.PI*distance))/2;
+ for(const id of ['kick','snare']){
+  const pad=drumPads[id],value=key===id?light.toFixed(3):'0';
+  if(pad.style.getPropertyValue('--cue')!==value)pad.style.setProperty('--cue',value)
+ }
+}
+function stopAnimation(){
+ cancelAnimationFrame(frame);
+ lightDrums(-1)
 }
 function tracks(only){
  cells.forEach(({num,note},n)=>{
@@ -313,8 +333,8 @@ function drumReadout(key,text,value=0,gain=0){
 }
 function grooveHit(key,n){
  const pass=results[n-n%8], beatNo=n%4;
- const best=key==='kick'?0:2;
- const value=beatNo===best?50:beatNo%2===0?25:15;
+ const best=drumAt(n);
+ const value=key===best?50:best?25:15;
  const previous=pass[key]||0;
  pass[key]=Math.max(previous,value);
  const gain=pass[key]-previous;
@@ -391,7 +411,7 @@ function strike(key,lag=0){
   if(level.repeat){grooveHit(key,n);return}
   if(r.drumPressed){drumReadout(key,'Already played');return}
   r.drumPressed=true;
-  r.drum=!(challenge.skip&&n===challenge.when)&&key===drumAt(n);
+  r.drum=key===drumAt(n);
   drumReadout(key,'Beat '+(n%4+1)+(r.drum?' · Hit':' · Miss'),r.drum?50:0,r.drum?25:0);
   feedback(r.drum?'+25 drums':'Try another beat',r.drum?'good':'warn')
  }else{
@@ -439,7 +459,7 @@ function syncClock(){
 function animate(){
  syncClock();
  if(phase!=='playing')return;
- pulse(Math.floor(position));showCue();
+ pulse(Math.floor(position));lightDrums(position);showCue();
  $('#scroll').style.transform='translateX('+(-12.5*Math.max(-1,position))+'%)';
  frame=requestAnimationFrame(animate)
 }
@@ -447,7 +467,7 @@ function toggle(){
  unlock();
  if(phase==='playing'){
   syncClock();if(phase==='ended')return;
-  phase='paused';cancelAnimationFrame(frame);silence();showCue();$('#play').textContent='▶︎ Play';return
+  phase='paused';stopAnimation();silence();showCue();$('#play').textContent='▶︎ Play';return
  }
  if(phase==='ended')retry()
  silence();
@@ -461,7 +481,7 @@ function toggle(){
  phase='playing';schedule();drawQueue();$('#play').textContent='II Pause';animate()
 }
 function end(){
- silence();phase='ended';cancelAnimationFrame(frame);
+ silence();phase='ended';stopAnimation();
  $('#puzzle').disabled=false;
  $('#play').textContent='▶︎ Retry';
  $('#rating').textContent=['Keep practicing','Good','Very good','Excellent'][stars()];
@@ -490,7 +510,7 @@ function chooseLevel(){
  reset()
 }
 function reset(){
- cancelAnimationFrame(frame);silence();
+ stopAnimation();silence();
  phase='ready';closed=current=-1;position=0;selected=null;
  queue=Array(total).fill(null);
 

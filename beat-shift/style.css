@@ -193,3 +193,23 @@ main{width:min(100%,120dvh,1200px)}
 @container console (max-width:675px){
  #liveScore:not([hidden]){font-size:3.26cqw;padding:1.4cqw .7cqw;margin-top:1.6cqw}
 }
+
+/* The bright rim stays visible even when a finger covers the label. */
+.percussion .pad::after{
+ content:'';
+ position:absolute;
+ inset:-.18cqw;
+ border-radius:inherit;
+ pointer-events:none;
+ opacity:var(--cue,0);
+ border:.35cqw solid #fffbd9;
+ box-shadow:0 0 .45cqw .13cqw white,0 0 1.6cqw .35cqw var(--pad),
+            inset 0 0 1.65cqw .26cqw #fff6bcce;
+}
+@container console (max-width:675px){
+ .percussion .pad::after{
+  border-width:.7cqw;
+  box-shadow:0 0 .8cqw .22cqw white,0 0 2cqw .4cqw var(--pad),
+             inset 0 0 3cqw .5cqw #fff6bcce;
+ }
+}
