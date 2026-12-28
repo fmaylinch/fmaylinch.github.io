@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<title>Beat Shift · Home Run</title>
-<link rel="stylesheet" href="style.css?v=2">
+<title>Beat Shift · Easy Groove</title>
+<link rel="stylesheet" href="style.css?v=3">
 <script>if(self!==top)document.documentElement.className="embedded"</script>
 </head>
 <body>
@@ -12,8 +12,10 @@
 <div class="case">
 <header>
 <h1><svg viewBox="0 0 42 32" aria-hidden="true"><path d="M1 1h16L4 31H0V20ZM21 1h8L16 31H8ZM33 1h9v4L31 31H20Z"/></svg>BEAT SHIFT</h1>
-<strong>01　HOME RUN</strong>
-<b>84 BPM</b>
+<select id="puzzle" aria-label="Choose a puzzle">
+<option value="easy">Easy Groove · 68 BPM</option>
+<option value="home">Home Run · 84 BPM</option>
+</select>
 <button id="help" aria-label="How to play">?</button>
 <button id="reset" title="Reset (R)" aria-label="Reset game">↺</button>
 <button id="play">▶︎ Play</button>
@@ -30,7 +32,7 @@
 <div id="cursor"></div>
 </div>
 <div id="finish" hidden>
-<small>HOME RUN · RESULTS</small>
+<small id="resultTitle"></small>
 <h2 id="rating"></h2>
 <div id="earned"></div>
 <div id="summary"></div>
@@ -39,7 +41,7 @@
 </section>
 <div class="keys">
 <div class="bank">
-<div class="caption"><b>QUEUE CHORDS</b><span id="capacity"></span><button id="starter" title="Load six example beats">Example</button><button id="undo" aria-label="Remove last queued chord" title="Undo last beat (Backspace)">⌫ Undo</button><button id="clear">Clear</button></div>
+<div class="caption"><b>QUEUE CHORDS</b><span id="capacity"></span><button id="starter" title="Load example chords">Example</button><button id="undo" aria-label="Remove last queued chord" title="Undo last beat (Backspace)">⌫ Undo</button><button id="clear">Clear</button></div>
 <div id="chords" class="row"></div>
 <div class="caption"><b>PLAY MELODY</b><span id="feedback" aria-live="polite"></span></div>
 <div id="notes" class="row"></div>
@@ -52,14 +54,16 @@
 </div>
 <dialog id="guide">
 <button id="close" aria-label="Close">×</button>
-<h2>Home Run</h2>
-<p>Four bars at 84 BPM. Press Play for a four-beat count-in. Hit each target as its center crosses the white line.</p>
+<h2 id="levelTitle"></h2>
+<p id="easyGuide">Queue your first two bars before you start. They repeat once, so you can focus on the drums and melody.</p>
+<p>Four bars. Press Play for a four-beat count-in. Hit each target as its center crosses the white line.</p>
 <p><b>Chords · 1–7</b> Tap to preview and queue up to eight beats, or load the example. During play, chords wait for their beat. Repeats sustain. Tap a queued beat to replace it, or use Undo to remove the last beat.</p>
 <p>Land <b>G → C</b> across bars 1–2 and 3–4. Each resolution earns 150 points. The other chords are yours to choose.</p>
 <p><b>Melody · A S D F G H J</b> Play G, E, C in bars 2 and 4 for 50 points per note.</p>
-<p><b>Kick · Space</b> on 1 and 3. <b>Snare · Shift</b> on 2 and 4. Each beat earns 25 points. Watch the live challenge for a change. A striped × means stay silent on that beat.</p>
+<p id="easyDrums"><b>Bars 1 and 3</b> · Kick (Space) on beat 1, snare (Shift) on beat 3. Each is worth 100 points. No drums in bars 2 and 4.</p>
+<p id="homeDrums" hidden><b>Kick · Space</b> on 1 and 3. <b>Snare · Shift</b> on 2 and 4. Each beat earns 25 points. Watch the live challenge for a change. A striped × means stay silent on that beat.</p>
 <p>Use Enter to play or pause and R to reset. Stars unlock at 500, 750 and 950 points.</p>
 </dialog>
 </main>
-<script src="game.js?v=2"></script>
+<script src="game.js?v=3"></script>
 </body></html>

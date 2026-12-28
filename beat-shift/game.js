@@ -3,7 +3,12 @@ const $=s=>document.querySelector(s);
 const letters='CDEFGAB', names=['C','Dm','Em','F','G','Am','B°'];
 const colors=['#27edcf','#51baff','#40e68a','#bd89ff','#ff7374','#ffd155','#ff8adc'];
 const melodyKeys='ASDFGHJ', semitones=[0,2,4,5,7,9,11];
-const beat=60/84, total=16, tolerance=.205;
+const total=16;
+const levels={
+ easy:{name:'Easy Groove',bpm:68,tolerance:.27,drums:{0:'kick',2:'snare',8:'kick',10:'snare'},loop:true},
+ home:{name:'Home Run',bpm:84,tolerance:.205,drums:Array.from({length:total},(_,n)=>n%2?'snare':'kick'),loop:false}
+};
+let level,beat,tolerance,drumPoints;
 const resolutions=[4,12], goals={3:4,4:0,11:4,12:0};
 const melody={4:4,5:2,6:0,12:4,13:2,14:0};
 const challenges=[
@@ -171,9 +176,18 @@ function cue(tag,message,detail,style=''){
  $('#tag').textContent=tag;$('#prompt').textContent=message;$('#detail').textContent=detail
 }
 function showCue(){
- if(phase==='ready')return cue('01 / Home Run · 4 bars','Queue chords, then play','G → C ×2');
- if(phase==='paused')return cue('Paused','Press Play to resume','84 BPM');
- if(position<0)return cue('Four-beat count-in','Get ready · '+Math.ceil(-position),'84 BPM','alert');
+ if(phase==='ready')return level.loop
+  ?cue('Easy Groove · 4 bars','Queue 2 bars · Auto-repeat','G → C')
+  :cue('Home Run · 4 bars','Queue chords, then play','G → C ×2');
+ if(phase==='paused')return cue('Paused','Press Play to resume',level.bpm+' BPM');
+ if(position<0)return cue('Four-beat count-in','Get ready · '+Math.ceil(-position),level.loop?'Kick first':level.bpm+' BPM','alert');
+ if(level.loop){
+  const local=position%8;
+  const bar=1+Math.floor(position/4);
+  if(local<2.4)return cue('Bar '+bar+' · Drums','Kick on 1 · Snare on 3',bar===3?'Repeat':'68 BPM');
+  if(local<6.4)return cue('Bar '+(local<4?bar+1:bar)+' · Melody','Play G · E · C','Beats 1 2 3','alert');
+  return position<8?cue('Second pass','Repeat the groove','Kick first'):cue('Final bar','Let it ring','');
+ }
  const {when,title}=challenge;
  if(position>=when-4&&position<when+.31){
   const left=Math.max(0,Math.ceil(when-position));
@@ -190,15 +204,15 @@ function showCue(){
 }
 function meters(){
  const count=k=>results.filter(r=>r[k]===true).length;
- score=count('change')*150+count('drum')*25+count('note')*50;
+ score=count('change')*150+count('drum')*drumPoints+count('note')*50;
  $('#score').textContent=String(score).padStart(4,'0');
  $('#stars').textContent='★'.repeat(stars())+'☆'.repeat(3-stars());
  $('#cadence').textContent='G → C  '+count('change')+'/2';
- $('#drums').textContent='Drums  '+count('drum')+'/16';
+ $('#drums').textContent='Drums  '+count('drum')+'/'+Object.keys(level.drums).length;
  $('#melody').textContent='Melody  '+count('note')+'/6'
 }
 function drumAt(n){
- return n===challenge.when&&challenge.swap&&current>=challenge.when-4?challenge.swap:n%2?'snare':'kick'
+ return n===challenge?.when&&challenge.swap&&current>=challenge.when-4?challenge.swap:level.drums[n]
 }
 function tracks(only){
  cells.forEach((c,n)=>{
@@ -212,7 +226,7 @@ function tracks(only){
    const el=c[lane];
    el.classList.toggle('hit',show&&result===true);
    el.classList.toggle('miss',show&&result===false);
-   const rest=drum&&challenge.skip&&n===challenge.when&&current>=challenge.when-4;
+   const rest=drum&&challenge?.skip&&n===challenge.when&&current>=challenge.when-4;
    const label=result===true?'✓':result===false||rest?'×':drum?'':letters[melody[n]];
    const mark=el.firstChild;
    mark.hidden=!show;
@@ -283,17 +297,23 @@ function strike(key,lag=0){
   feedback(delta<0?'Early':'Late','warn');return
  }
  const drum=typeof key==='string',field=drum?'drum':'note',r=results[n];
- if(!drum&&!(n in melody))return;
+ if(drum?!drumAt(n):!(n in melody))return;
  // A delayed event can still be on time, even if a frame closed this beat.
  if(r[field+'Pressed'])return;
  r[field+'Pressed']=true;
- const correct=drum?!(challenge.skip&&n===challenge.when)&&key===drumAt(n):melody[n]===key;
+ const correct=drum?!(challenge?.skip&&n===challenge.when)&&key===drumAt(n):melody[n]===key;
  r[field]=correct;
- feedback(correct?(drum?'+25 drums':'+50 melody'):(drum?'Wrong drum':'Wrong note'),correct?'good':'warn');
+ feedback(correct?(drum?'+'+drumPoints+' drums':'+50 melody'):(drum?'Wrong drum':'Wrong note'),correct?'good':'warn');
  meters();tracks(n)
 }
 function beginBeat(n){
  current=n;
+ // A new slot opens eight beats ahead. Copy the first pass there.
+ // Players can still replace the copy before it plays.
+ if(level.loop&&n<8){
+  queue[n+8]=queue[n];
+  schedule()
+ }
  if(selected!==null&&selected<=n)selected=null;
 
  if(resolutions.includes(n)){
@@ -314,7 +334,7 @@ function syncClock(){
  const due=Math.min(total-1,Math.floor(position-tolerance/beat));
  while(closed<due){
   const i=++closed,r=results[i];
-  if(r.drum===undefined)r.drum=!!challenge.skip&&i===challenge.when;
+  if(drumAt(i)&&r.drum===undefined)r.drum=!!challenge?.skip&&i===challenge.when;
   if(i in melody&&r.note===undefined)r.note=false;
   meters();tracks(i)
  }
@@ -341,15 +361,30 @@ function toggle(){
   window.frameElement?.scrollIntoView({block:'center',behavior:'smooth'})
  }
  epoch=(audio?audio.currentTime:clock())-position*beat;
+ $('#puzzle').disabled=true;
  phase='playing';schedule();drawQueue();$('#play').textContent='II Pause';animate()
 }
 function end(){
  silence();phase='ended';cancelAnimationFrame(frame);
+ $('#puzzle').disabled=false;
  $('#play').textContent='▶︎ Retry';
  $('#rating').textContent=['Keep practicing','Good','Very good','Excellent'][stars()];
  $('#earned').textContent=$('#stars').textContent;
  $('#summary').textContent=score+' / 1000 · '+['cadence','drums','melody'].map(id=>$('#'+id).textContent).join(' · ');
  $('#finish').hidden=false
+}
+function chooseLevel(){
+ level=levels[$('#puzzle').value];
+ beat=60/level.bpm;
+ tolerance=level.tolerance;
+ drumPoints=400/Object.keys(level.drums).length;
+ document.title='Beat Shift · '+level.name;
+ $('#resultTitle').textContent=level.name+' · Results';
+ $('#levelTitle').textContent=level.name;
+ $('#easyGuide').hidden=$('#easyDrums').hidden=!level.loop;
+ $('#homeDrums').hidden=level.loop;
+ round=0;
+ reset()
 }
 function reset(){
  cancelAnimationFrame(frame);silence();
@@ -357,12 +392,18 @@ function reset(){
  queue=Array(total).fill(null);
 
  results=Array.from({length:total},()=>({}));
- challenge=challenges[round%challenges.length];
+ challenge=level.loop?null:challenges[round%challenges.length];
+ $('#puzzle').disabled=false;
  $('#finish').hidden=true;$('#play').textContent='▶︎ Play';
  $('#bar').textContent='Bar 1';$('#scroll').style.transform='';
  feedback('');showCue();meters();drawQueue();tracks()
 }
-$('#starter').onclick=()=>{queue.splice(0,6,0,0,3,4,0,0);selected=null;drawQueue();feedback('Example loaded')};
+$('#puzzle').onchange=()=>{chooseLevel();$('#puzzle').blur()};
+$('#starter').onclick=()=>{
+ const example=level.loop?[0,0,3,4,0,0,0,0]:[0,0,3,4,0,0];
+ queue.splice(0,example.length,...example);
+ selected=null;drawQueue();feedback('Example loaded')
+};
 $('#play').onclick=toggle;
 $('#reset').onclick=reset;
 $('#again').onclick=()=>{round++;reset()};
@@ -374,7 +415,7 @@ $('#help').onclick=()=>{
 };
 $('#close').onclick=()=>$('#guide').close();
 function onKey(e){
- if(e.altKey||e.ctrlKey||e.metaKey||$('#guide').open)return;
+ if(e.target===$('#puzzle')||e.altKey||e.ctrlKey||e.metaKey||$('#guide').open)return;
  const key=e.key.toUpperCase();
  const i=/^[1-7]$/.test(key)?Number(key)-1:key===' '?14:key==='SHIFT'?15:
   key.length===1&&melodyKeys.includes(key)?7+melodyKeys.indexOf(key):-1;
@@ -387,4 +428,4 @@ function onKey(e){
 }
 window.addEventListener('keydown',onKey);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&phase==='playing')toggle()});
-reset();
+chooseLevel();

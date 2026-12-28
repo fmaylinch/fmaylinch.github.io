@@ -15,8 +15,9 @@ header,.caption,.hud,#meters{display:flex;align-items:center}
 header{gap:1.2cqw;padding-bottom:1.55cqw}
 h1{display:flex;align-items:center;gap:1cqw;font:1000 3.5cqw/.95 Arial,sans-serif;letter-spacing:-.07em;transform:skew(-9deg)}
 h1 svg{width:4cqw;fill:#ff5428}
-header strong{margin:auto;letter-spacing:-.04em;font-size:2.4cqw}
-header b{font:900 1.8cqw/1 monospace}
+#puzzle{margin:auto;padding:.6cqw .8cqw;font:800 1.85cqw/1.2 system-ui,sans-serif;background:#f8eedb;color:#191a20;border:1px solid #796d5c;border-radius:.76cqw;cursor:pointer}
+#puzzle:disabled{opacity:1;cursor:default}
+#puzzle:focus-visible{outline:2px solid #fe6433}
 header button{height:3.85cqw;width:3.85cqw;font-size:2.4cqw;border:2px solid;border-radius:50%}
 #play,#again{background:#1d212b;color:#fff4dc;border:none;border-radius:.9cqw;width:12cqw;font-size:1.85cqw;box-shadow:0 .28cqw #7d736c}
 section{position:relative;background:radial-gradient(ellipse at 40% -50%,#143645,#08172a 65%);color:#e0fff3;box-shadow:0 -.18cqw .2cqw #72654d,0 .23cqw #fff9;border:.7cqw solid #1e2732;border-radius:1.65cqw;padding:1.3cqw 1.6cqw 1.6cqw;font-family:Pixel,monospace;text-transform:uppercase;overflow:hidden}
@@ -92,8 +93,9 @@ dialog b{color:#ffdc76}
  header{gap:1.6cqw;padding-bottom:2.5cqw}
  h1{font-size:5.5cqw}
  h1 svg{width:6cqw}
- header strong{display:none}
- header b{margin-left:auto;font-size:3cqw}
+ #puzzle{font-size:3.75cqw;padding:1.55cqw 2cqw;border-radius:1.4cqw;order:5;width:100%;text-align:center}
+ header{flex-wrap:wrap}
+ header h1{margin-right:auto}
  header button{width:7.6cqw;height:7.6cqw;font-size:4.6cqw;border-width:1px}
  #play{width:18cqw;font-size:3.7cqw;border-radius:1.6cqw}
  section{padding:2cqw}
