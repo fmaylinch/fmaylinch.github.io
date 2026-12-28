@@ -42,16 +42,16 @@ section{position:relative;background:radial-gradient(ellipse at 40% -50%,#143645
 .labels span:nth-child(4){color:#ff983d}
 .labels span:nth-child(5){color:#ff75af}
 #viewport{overflow:hidden;position:relative}
-#scroll{position:absolute;inset:0;will-change:transform;display:grid;grid-auto-columns:12.5%;grid-template-rows:var(--rows);background:repeating-linear-gradient(90deg,#819db52b 0 1px,transparent 1px 12.5%)}
-#cursor{position:absolute;left:17.5%;top:2.45cqw;bottom:0;background:#fff;width:.24cqw;transform:translateX(-50%);box-shadow:0 0 .8cqw .09cqw #fff9;pointer-events:none}
+#scroll{position:absolute;inset:0;will-change:transform;display:grid;grid-auto-columns:var(--beat-width);grid-template-rows:var(--rows);background:repeating-linear-gradient(90deg,#819db52b 0 1px,transparent 1px var(--beat-width))}
+#cursor{position:absolute;left:calc(var(--beat-width) / 2);top:2.45cqw;bottom:0;background:#fff;width:.24cqw;transform:translateX(-50%);box-shadow:0 0 .8cqw .09cqw #fff9;pointer-events:none}
 #cursor:before{content:'';position:absolute;left:50%;transform:translateX(-50%);border: .75cqw solid transparent;border-top:1cqw solid white}
-.cell{display:grid;place-items:center;position:relative;font-size:2.2cqw;color:#b9cfdf}
-.cell.first{color:#66ffdf;border-left:2px solid #58c8cf}
+.cell{transform:translateX(-50%);display:grid;place-items:center;position:relative;font-size:2.2cqw;color:#b9cfdf}
+.cell.first{color:#66ffdf}
 .cell.now{color:white;background:#34ccc859}
-.slot{margin:.48cqw .23cqw;border:.17cqw dashed #758699;border-radius:.75cqw;color:#91aac5;font:800 2.7cqw/1 system-ui;position:relative}
+.slot{margin:.48cqw .46cqw .48cqw 0;border:.17cqw dashed #758699;border-radius:.75cqw;color:#91aac5;font:800 2.7cqw/1 system-ui;position:relative}
 .slot.filled{background:linear-gradient(#fff4,#0001),var(--pad);color:#101829;border:1px solid #fffa;box-shadow:0 .12cqw .7cqw color-mix(in srgb,var(--pad) 30%,transparent)}
-.slot.join{margin-left:-.29cqw;border-radius:0 .75cqw .75cqw 0;border-left:1px solid #0002}
-.slot.extend{border-top-right-radius:0;border-bottom-right-radius:0;border-right:0}
+.slot.join{margin-left:-1px;border-radius:0 .75cqw .75cqw 0;border-left:1px solid #0002}
+.slot.extend{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0;border-right:0}
 .slot.goal:after{content:attr(data-goal);position:absolute;right:.12cqw;top:-.75cqw;color:#1c1922;background:#ffd457;padding:.1cqw .45cqw;font:800 1.25cqw/1.05 system-ui;border-radius:.35cqw}
 .slot.selected{outline:.29cqw solid white;outline-offset:-.33cqw}
 .slot:disabled{opacity:1}
@@ -133,9 +133,9 @@ dialog b{color:#ffdc76}
  .grid{grid-template-columns:16% 1fr;--rows:5cqw 10cqw 6.6cqw}
  .labels,.cell{font-size:3.8cqw}
  .labels b{font-size:3.4cqw}
- #cursor{left:21.25%;top:4.3cqw;width:.44cqw}
+ #cursor{top:4.3cqw;width:.44cqw}
  #cursor:before{border-width:1.3cqw;border-top-width:2cqw}
- .slot{font-size:4.1cqw;margin:.8cqw .34cqw;border-width:1px}
+ .slot{font-size:4.1cqw;margin:.8cqw .68cqw .8cqw 0;border-width:1px}
  .slot.goal:after{font-size:2.4cqw;top:-1.3cqw}
  .target span{font-size:3.5cqw}
  .target .rest{font-size:4cqw}
@@ -174,17 +174,6 @@ dialog b{color:#ffdc76}
 #plan:not([hidden]){display:flex;width:100%;margin:1cqw 0 0;padding:.6cqw .8cqw;background:#162c40;color:#eff3ff;border-radius:.5cqw;justify-content:space-between;font-size:2cqw;line-height:1.1;text-transform:uppercase;text-align:left}
 #planLabel,#plan b{color:#66ffdf}
 #plan b{border:1px solid currentColor;width:1em;text-align:center;border-radius:50%}
-/* Fit all eight bars before play, then follow individual beats. */
-.overview #scroll{grid-auto-columns:3.125%;transform:none!important}
-.overview #cursor,.overview .cell:not(.target):not(.first),.overview .target:not(.offbeat){display:none}
-.overview .first{grid-column-end:span 4;font-size:0}
-.overview .first::after{content:attr(data-bar);font-size:2.2cqw}
-.overview .target{grid-column-end:span 2;transform:translateX(-50%)}
-.overview .target span{width:93%}
-@container console (max-width:675px){
- .overview .first::after{font-size:3.8cqw}
- .overview .target span{font-size:3cqw}
-}
 #themeGuide ul{padding-left:1.2em}
 #themeGuide li{margin:.5em 0}
 #recap{font-size:2.1cqw}

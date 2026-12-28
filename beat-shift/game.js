@@ -132,7 +132,6 @@ function buildTimeline(){
  for(let n=0;n<total;n++){
   const num=cell(1,n,'cell'+(n%4?'':' first'));
   num.textContent=n%4+1;
-  num.dataset.bar=1+Math.floor(n/4);
   if(n%beatsPerChord===0){
    const i=n/beatsPerChord,slot=cell(2,n,'slot','button');
    slot.style.gridColumnEnd='span '+beatsPerChord;
@@ -142,16 +141,20 @@ function buildTimeline(){
    slot.onclick=e=>{if(!e.detail)select(i)};
    slots.push(slot)
   }
-  const note=cell(3,n,'cell target'+(n%2?' offbeat':''));
+  const note=cell(3,n,'cell target');
   note.style.setProperty('--pad','#ffdf67');
   note.append(document.createElement('span'));
   cells.push({num,note})
  }
 }
-function setOverview(){
- const overview=level===levels.easy&&(phase==='ready'||phase==='paused');
- $('.grid').classList.toggle('overview',overview);
- $('#bar').textContent=overview?'Bar':'Bar '+(1+Math.floor(Math.max(0,current)/4));
+// Two bars ahead, with one extra beat of runway during the count-in.
+// The caret sits half a beat into the viewport. Each chord starts on a grid line.
+const queuedBeats=8;
+const beatWidth=100/(queuedBeats+1);
+$('#viewport').style.setProperty('--beat-width',beatWidth+'%');
+function scrollTimeline(at){
+ const offset=.5-Math.max(-.5,at);
+ $('#scroll').style.transform='translateX('+(offset*beatWidth)+'%)'
 }
 function pad(el,action){
  const play=event=>{
@@ -190,7 +193,8 @@ let readout='',flashTimer,frame;
 let outputDelay=0;
 const clock=()=>audio?audio.currentTime-outputDelay:performance.now()/1000;
 const startIndex=()=>Math.floor(current/beatsPerChord)+1;
-const limit=()=>Math.min(queue.length,startIndex()+8);
+const capacity=()=>queuedBeats/beatsPerChord;
+const limit=()=>Math.min(queue.length,startIndex()+capacity());
 const stars=()=>level.stars.filter(n=>score>=n).length;
 function feedback(text,mode=''){
  $('#feedback').textContent=text;
@@ -214,6 +218,7 @@ function showCue(){
  if(level===levels.easy){
   const bar=Math.floor(position/4);
   const tag='Bar '+(bar+1)+' / 8';
+  if(bar<4&&queue[bar+1]==null)return cue(tag+' · Chords','Queue the next chord','Bar '+(bar+2),'alert');
   if(bar<2)return cue(tag+' · Drums','Follow the glow','68 BPM');
   if(bar<4)return cue(tag+' · Drums','Keep the beat',bar===3?'Add melody next':'');
   if(bar<7){
@@ -479,14 +484,14 @@ function animate(){
  syncClock();
  if(phase!=='playing')return;
  pulse(Math.floor(position));lightDrums(position);showCue();
- $('#scroll').style.transform='translateX('+(-12.5*Math.max(-1,position))+'%)';
+ scrollTimeline(position);
  frame=requestAnimationFrame(animate)
 }
 function toggle(){
  unlock();
  if(phase==='playing'){
   syncClock();if(phase==='ended')return;
-  phase='paused';setOverview();stopAnimation();silence();showCue();$('#play').textContent='▶︎ Play';return
+  phase='paused';scrollTimeline(position);stopAnimation();silence();showCue();$('#play').textContent='▶︎ Play';return
  }
  if(phase==='ended')retry()
  silence();
@@ -497,7 +502,7 @@ function toggle(){
  }
  epoch=(audio?audio.currentTime:clock())-position*beat;
  $('#puzzle').disabled=true;
- phase='playing';setOverview();scheduleCountIn();schedule();drawQueue();$('#play').textContent='II Pause';animate()
+ phase='playing';scheduleCountIn();schedule();drawQueue();$('#play').textContent='II Pause';animate()
 }
 function end(){
  silence();phase='ended';stopAnimation();
@@ -541,22 +546,22 @@ function reset(){
  challenge=level===levels.easy?null:challenges[round%challenges.length];
  $('#puzzle').disabled=false;
  $('#finish').hidden=true;$('#play').textContent='▶︎ Play';
- setOverview();$('#scroll').style.transform='';
+ $('#bar').textContent='Bar 1';scrollTimeline(-4);
  pulse(null);
  feedback('');readout='';showCue();meters();drawQueue();tracks()
 }
 $('#puzzle').onchange=()=>{chooseLevel();$('#puzzle').blur()};
 $('#starter').onclick=()=>{
- const example=level===levels.easy?[0,5,3,4,0,5,3,4]:[0,0,3,4,0,0];
+ const example=level===levels.easy?[0,5]:[0,0,3,4,0,0];
  queue.splice(0,example.length,...example);
  selected=null;drawQueue();feedback('Example loaded')
 };
 $('#play').onclick=toggle;
 $('#reset').onclick=reset;
 function retry(){
- const first=queue.slice(0,8);
+ const first=queue.slice(0,capacity());
  round++;reset();
- if(level===levels.easy){queue.splice(0,8,...first);drawQueue()}
+ if(level===levels.easy){queue.splice(0,first.length,...first);drawQueue()}
 }
 $('#again').onclick=retry;
 $('#undo').onclick=()=>remove(false);
