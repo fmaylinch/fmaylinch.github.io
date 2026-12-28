@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
 <title>Beat Shift · Easy Groove</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script>if(self!==top)document.documentElement.className="embedded"</script>
 </head>
 <body>
@@ -27,16 +27,13 @@
 </div>
 <button id="plan" title="How chord points work" hidden><span id="planLabel">Preview</span><span id="links"></span><span id="required"></span><span id="fit"></span><span id="variety"></span><b>?</b></button>
 <div id="liveScore" hidden><b id="playingChord"></b><span id="reason"></span><strong id="gain"></strong></div>
-<div id="meters"><span id="cadence"></span><span id="drums"></span><span id="melody"></span></div>
+<div id="meters"><span id="cadence"></span><span id="drums"></span><span id="melody"></span>
+<div id="pulse" aria-label="Beat"><i>1</i><i>2</i><i>3</i><i>4</i></div>
+</div>
 <div class="grid">
 <div class="labels"><b id="bar">BAR 1</b><span>Chords</span><span>Melody</span></div>
 <div id="viewport"><div id="scroll"></div></div>
 <div id="cursor"></div>
-</div>
-<div id="rhythm">
-<div class="read"><b>Kick</b><output id="kickGain"></output><span id="kickHit">Try a beat</span><div class="meter" aria-hidden="true"></div></div>
-<div id="pulse" aria-label="Beat"><i>1</i><i>2</i><i>3</i><i>4</i></div>
-<div class="read"><b>Snare</b><output id="snareGain"></output><span id="snareHit">Try a beat</span><div class="meter" aria-hidden="true"></div></div>
 </div>
 <div id="finish" hidden>
 <small id="resultTitle"></small>
@@ -76,10 +73,10 @@
 </div>
 <p id="homeHarmony" hidden>Land <b>G → C</b> across bars 1–2 and 3–4. Each resolution earns 150 points. The other chords are yours to choose.</p>
 <p><b>Melody · A S D F G H J</b> Play G, E, C in bars 2 and 4 for 50 points per note.</p>
-<p id="easyDrums"><b>Kick · Space and Snare · Shift</b> Try each drum on different beats. The meters rate your hit. The + number shows points added. Early or late hits earn zero. No points are lost. Each two-bar pass keeps your best kick and best snare, up to 50 points each. Try to repeat your best rhythm on the second pass.</p>
+<p id="easyDrums"><b>Kick · Space and Snare · Shift</b> Try each drum on different beats. The + number shows points added. Early or late hits earn zero. No points are lost. Each two-bar pass keeps your best kick and best snare, up to 50 points each. Try to repeat your best rhythm on the second pass.</p>
 <p id="homeDrums" hidden><b>Kick · Space and Snare · Shift</b> Find the alternating groove. Each correct hit earns 25 points. Watch the live challenge for a change.</p>
 <p>Use Enter to play or pause and R to reset. Stars unlock at <span id="thresholds"></span> points.</p>
 </dialog>
 </main>
-<script src="game.js?v=8"></script>
+<script src="game.js?v=9"></script>
 </body></html>

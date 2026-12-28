@@ -322,23 +322,13 @@ function pulse(n){
  lastPulse=n;
  beats.forEach((el,i)=>el.classList.toggle('lit',n!=null&&i===(n+4)%4))
 }
-function drumReadout(key,text,value=0,gain=0){
- const el=$('#'+key+'Hit'),box=el.parentElement;
- el.textContent=text;
- const idle=text==='Try a beat';
- $('#'+key+'Gain').textContent=idle?'':'+'+gain;
- box.dataset.rating=idle?'idle':value===50?'high':value===25?'mid':value?'low':'miss';
- box.style.setProperty('--level',value*2+'%');
- if(!idle)box.animate([{filter:'brightness(1.9)'},{filter:'brightness(1)'}],{duration:280})
-}
 function grooveHit(key,n){
- const pass=results[n-n%8], beatNo=n%4;
+ const pass=results[n-n%8];
  const best=drumAt(n);
  const value=key===best?50:best?25:15;
  const previous=pass[key]||0;
  pass[key]=Math.max(previous,value);
  const gain=pass[key]-previous;
- drumReadout(key,'Beat '+(beatNo+1)+' · '+value+'/50',value,gain);
  feedback(gain?'+'+gain+' · '+key:'Best '+pass[key]+'/50',gain?'good':'');
  meters()
 }
@@ -403,16 +393,14 @@ function strike(key,lag=0){
  const delta=(at-n)*beat;
  if(n<0||n>=total||Math.abs(delta)>tolerance){
   const text=delta<0?'Early':'Late';
-  if(typeof key==='string')drumReadout(key,text);
   feedback(text,'warn');return
  }
  const r=results[n];
  if(typeof key==='string'){
   if(level.repeat){grooveHit(key,n);return}
-  if(r.drumPressed){drumReadout(key,'Already played');return}
+  if(r.drumPressed){feedback('Already played');return}
   r.drumPressed=true;
   r.drum=key===drumAt(n);
-  drumReadout(key,'Beat '+(n%4+1)+(r.drum?' · Hit':' · Miss'),r.drum?50:0,r.drum?25:0);
   feedback(r.drum?'+25 drums':'Try another beat',r.drum?'good':'warn')
  }else{
   if(!(n in melody)||r.note===true||(!level.repeat&&r.notePressed))return;
@@ -431,10 +419,6 @@ function beginBeat(n){
   schedule()
  }
  if(selected!==null&&selected<=n)selected=null;
- if(level.repeat&&n===8){
-  for(const key of ['kick','snare'])if(!results[n][key])drumReadout(key,'Try a beat')
- }
-
  scoreHarmony(n);
  $('#bar').textContent='Bar '+(Math.floor(n/4)+1);
  meters();
@@ -520,7 +504,6 @@ function reset(){
  $('#finish').hidden=true;$('#play').textContent='▶︎ Play';
  $('#bar').textContent='Bar 1';$('#scroll').style.transform='';
  pulse(null);
- for(const key of ['kick','snare'])drumReadout(key,'Try a beat');
  feedback('');readout='';showCue();meters();drawQueue();tracks()
 }
 $('#puzzle').onchange=()=>{chooseLevel();$('#puzzle').blur()};
