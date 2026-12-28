@@ -42,7 +42,7 @@ section{position:relative;background:radial-gradient(ellipse at 40% -50%,#143645
 .labels span:nth-child(4){color:#ff983d}
 .labels span:nth-child(5){color:#ff75af}
 #viewport{overflow:hidden;position:relative}
-#scroll{position:absolute;inset:0;will-change:transform;display:grid;grid-template-columns:repeat(16,12.5%);grid-template-rows:var(--rows);background:repeating-linear-gradient(90deg,#819db52b 0 1px,transparent 1px 12.5%)}
+#scroll{position:absolute;inset:0;will-change:transform;display:grid;grid-auto-columns:12.5%;grid-template-rows:var(--rows);background:repeating-linear-gradient(90deg,#819db52b 0 1px,transparent 1px 12.5%)}
 #cursor{position:absolute;left:17.5%;top:2.45cqw;bottom:0;background:#fff;width:.24cqw;transform:translateX(-50%);box-shadow:0 0 .8cqw .09cqw #fff9;pointer-events:none}
 #cursor:before{content:'';position:absolute;left:50%;transform:translateX(-50%);border: .75cqw solid transparent;border-top:1cqw solid white}
 .cell{display:grid;place-items:center;position:relative;font-size:2.2cqw;color:#b9cfdf}
@@ -174,7 +174,17 @@ dialog b{color:#ffdc76}
 #plan:not([hidden]){display:flex;width:100%;margin:1cqw 0 0;padding:.6cqw .8cqw;background:#162c40;color:#eff3ff;border-radius:.5cqw;justify-content:space-between;font-size:2cqw;line-height:1.1;text-transform:uppercase;text-align:left}
 #planLabel,#plan b{color:#66ffdf}
 #plan b{border:1px solid currentColor;width:1em;text-align:center;border-radius:50%}
-.slot.suggested{color:#a7bcd6;background:#2c384f85}
+/* Fit all eight bars before play, then follow individual beats. */
+.overview #scroll{grid-auto-columns:3.125%;transform:none!important}
+.overview #cursor,.overview .cell:not(.target):not(.first),.overview .target:not(.offbeat){display:none}
+.overview .first{grid-column-end:span 4;font-size:0}
+.overview .first::after{content:attr(data-bar);font-size:2.2cqw}
+.overview .target{grid-column-end:span 2;transform:translateX(-50%)}
+.overview .target span{width:93%}
+@container console (max-width:675px){
+ .overview .first::after{font-size:3.8cqw}
+ .overview .target span{font-size:3cqw}
+}
 #themeGuide ul{padding-left:1.2em}
 #themeGuide li{margin:.5em 0}
 #recap{font-size:2.1cqw}

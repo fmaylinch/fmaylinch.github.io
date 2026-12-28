@@ -3,15 +3,22 @@ const $=s=>document.querySelector(s);
 const letters='CDEFGAB', names=['C','Dm','Em','F','G','Am','B°'];
 const colors=['#27edcf','#51baff','#40e68a','#bd89ff','#ff7374','#ffd155','#ff8adc'];
 const melodyKeys='ASDFGHJ', semitones=[0,2,4,5,7,9,11];
-const total=16;
 const levels={
- easy:{name:'Easy Groove',bpm:68,tolerance:.27,repeat:6,stars:[300,750,950]},
- home:{name:'Home Run',bpm:84,tolerance:.205,drums:Array.from({length:total},(_,n)=>n%2?'snare':'kick'),repeat:0,stars:[500,750,950]}
+ easy:{
+  name:'Easy Groove',bpm:68,tolerance:.27,stars:[300,750,950],
+  bars:8,beatsPerChord:4,goals:{3:4,4:0},
+  drums:['kick',null,'snare',null],
+  melody:{17:4,19:2,21:2,23:0,25:0,27:5}
+ },
+ home:{
+  name:'Home Run',bpm:84,tolerance:.205,stars:[500,750,950],
+  bars:4,beatsPerChord:1,goals:{3:4,4:0,11:4,12:0},
+  drums:['kick','snare','kick','snare'],
+  melody:{4:4,5:2,6:0,12:4,13:2,14:0}
+ }
 };
 const themeNext={0:5,5:3,3:4,4:0};
-let level,beat,tolerance;
-const resolutions=[4,12], goals={3:4,4:0,11:4,12:0};
-const melody={4:4,5:2,6:0,12:4,13:2,14:0};
+let level,beat,tolerance,total,beatsPerChord,melody;
 const challenges=[
  {when:8,skip:'kick',title:'Skip the kick'},
  {when:9,skip:'snare',title:'Skip the snare'},
@@ -30,27 +37,36 @@ function unlock(){
  }
  if(audio.state!=='running')audio.resume()
 }
-function tone(hz,level,length,finish){
+function tone(hz,level,length,finish,t=audio?.currentTime,output=master){
  if(!audio)return;
- const t=audio.currentTime,osc=audio.createOscillator(),env=audio.createGain();
+ const osc=audio.createOscillator(),env=audio.createGain();
  osc.type=finish?'sine':'triangle';osc.frequency.setValueAtTime(hz,t);
  if(finish)osc.frequency.exponentialRampToValueAtTime(finish,t+.09);
  env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(level,t+.003);
  env.gain.exponentialRampToValueAtTime(.0001,t+length);
- osc.connect(env).connect(master);osc.start(t);osc.stop(t+length)
+ osc.connect(env).connect(output);osc.start(t);osc.stop(t+length)
 }
-function hit(key){
+function hit(key,t=audio?.currentTime,output=master){
  if(typeof key==='number')tone(523.251*2**(semitones[key]/12),.43,.57);
- else if(key==='kick')tone(172,.95,.43,44);
+ else if(key==='kick')tone(172,.95,.43,44,t,output);
  else if(audio){
-  const t=audio.currentTime,src=audio.createBufferSource(),env=audio.createGain(),filter=audio.createBiquadFilter();
+  const src=audio.createBufferSource(),env=audio.createGain(),filter=audio.createBiquadFilter();
   src.buffer=noise;filter.type='highpass';filter.frequency.value=1300;
   env.gain.setValueAtTime(.55,t);env.gain.exponentialRampToValueAtTime(.001,t+.22);
-  src.connect(filter).connect(env).connect(master);src.start(t);tone(241,.34,.15,144)
+  src.connect(filter).connect(env).connect(output);src.start(t);tone(241,.34,.15,144,t,output)
  }
 }
 // Schedule whole runs on the audio thread. A frame stall cannot postpone a beat.
-let voices=[];
+let voices=[],countInBus;
+function scheduleCountIn(){
+ if(!audio||level!==levels.easy||position>=0)return;
+ countInBus=audio.createGain();
+ countInBus.connect(master);
+ for(let n=Math.ceil(position);n<0;n++){
+  const drum=drumAt(n);
+  if(drum)hit(drum,epoch+n*beat,countInBus)
+ }
+}
 function triad(id,start){
  const env=audio.createGain();
  env.connect(master);
@@ -72,6 +88,7 @@ function release(v,at){
  v.until=at
 }
 function silence(){
+ if(countInBus){countInBus.disconnect();countInBus=null}
  if(preview){release(preview,audio.currentTime);preview=null}
  for(const v of voices)if(v.until>audio.currentTime)release(v,audio.currentTime);
  voices=[]
@@ -85,13 +102,13 @@ function audition(id){
 function schedule(){
  if(!audio||phase!=='playing')return;
  const t=audio.currentTime,next=[];
- for(let n=0;n<total;){
+ for(let n=0;n<queue.length;){
   const first=n,id=queue[n++];
   if(id==null)continue;
-  while(n<total&&queue[n]===id)n++;
-  const until=epoch+n*beat;
+  while(n<queue.length&&queue[n]===id)n++;
+  const until=epoch+n*beatsPerChord*beat;
   if(until<=t)continue;
-  const start=Math.max(epoch+first*beat,t);
+  const start=Math.max(epoch+first*beatsPerChord*beat,t);
   let v=voices.find(other=>other.first===first&&other.id===id&&other.until>t);
   if(!v){v=triad(id,start);v.first=first}
   if(v.until!==until)release(v,until);
@@ -102,25 +119,39 @@ function schedule(){
 }
 // Touch browsers may require the end of the first gesture to resume audio.
 window.addEventListener('pointerup',()=>{if(audio?.state==='suspended')audio.resume()});
-const cells=[],pads=[];
+const cells=[],slots=[],pads=[];
 function cell(row,n,kind,tag='div'){
  const el=document.createElement(tag);
- el.style.gridColumn=n+1;el.style.gridRow=row;el.className=kind;
+ el.style.gridColumnStart=n+1;el.style.gridRow=row;el.className=kind;
  $('#scroll').append(el);
  return el
 }
-for(let n=0;n<total;n++){
- const num=cell(1,n,'cell'+(n%4?'':' first'));
- num.textContent=n%4+1;
- const slot=cell(2,n,'slot','button');
- slot.onpointerdown=e=>{
-  if(e.button===0){e.preventDefault();select(n)}
- };
- slot.onclick=e=>{if(!e.detail)select(n)};
- const note=cell(3,n,'cell target');
- note.style.setProperty('--pad','#ffdf67');
- note.append(document.createElement('span'));
- cells.push({num,slot,note})
+function buildTimeline(){
+ $('#scroll').replaceChildren();
+ cells.length=slots.length=0;
+ for(let n=0;n<total;n++){
+  const num=cell(1,n,'cell'+(n%4?'':' first'));
+  num.textContent=n%4+1;
+  num.dataset.bar=1+Math.floor(n/4);
+  if(n%beatsPerChord===0){
+   const i=n/beatsPerChord,slot=cell(2,n,'slot','button');
+   slot.style.gridColumnEnd='span '+beatsPerChord;
+   slot.onpointerdown=e=>{
+    if(e.button===0){e.preventDefault();select(i)}
+   };
+   slot.onclick=e=>{if(!e.detail)select(i)};
+   slots.push(slot)
+  }
+  const note=cell(3,n,'cell target'+(n%2?' offbeat':''));
+  note.style.setProperty('--pad','#ffdf67');
+  note.append(document.createElement('span'));
+  cells.push({num,note})
+ }
+}
+function setOverview(){
+ const overview=level===levels.easy&&(phase==='ready'||phase==='paused');
+ $('.grid').classList.toggle('overview',overview);
+ $('#bar').textContent=overview?'Bar':'Bar '+(1+Math.floor(Math.max(0,current)/4));
 }
 function pad(el,action){
  const play=event=>{
@@ -158,8 +189,8 @@ let readout='',flashTimer,frame;
 // and input windows to the same estimated output time for this take.
 let outputDelay=0;
 const clock=()=>audio?audio.currentTime-outputDelay:performance.now()/1000;
-const startIndex=()=>current+1;
-const limit=()=>Math.min(total,startIndex()+8);
+const startIndex=()=>Math.floor(current/beatsPerChord)+1;
+const limit=()=>Math.min(queue.length,startIndex()+8);
 const stars=()=>level.stars.filter(n=>score>=n).length;
 function feedback(text,mode=''){
  $('#feedback').textContent=text;
@@ -174,22 +205,22 @@ function cue(tag,message,detail,style=''){
  $('#tag').textContent=tag;$('#prompt').textContent=message;$('#detail').textContent=detail
 }
 function showCue(){
- if(phase==='ready')return level.repeat
-  ?cue('50s groove · Build your first 8 beats','C → Am → F → G → C','Plan chords')
+ if(phase==='ready')return level===levels.easy
+  ?cue('50s groove · 1 chord per bar','C → Am → F → G → C','Plan chords')
   :cue('Home Run · 4 bars','Queue chords, then play','G → C ×2');
  if(phase==='paused')return cue('Paused','Press Play to resume',level.bpm+' BPM');
+ if(position<0&&level===levels.easy)return cue('Count-in · Listen first','Your turn in '+Math.ceil(-position),'68 BPM','alert');
  if(position<0)return cue('Four-beat count-in','Get ready · '+Math.ceil(-position),level.bpm+' BPM','alert');
- if(level.repeat){
-  if(position<2.4)return cue('Bar 1 · Drums','Find your groove','68 BPM');
-  if(position<6.45)return cue('Bar 2 · Melody','Play G · E · C','Beats 1 2 3','alert');
-  const left=queue.slice(14).filter(id=>id==null).length;
-  if(position<11.55){
-   if(current<7)return cue('Second pass','Get ready to queue 2','Chords');
-   if(left)return cue('Second pass · Drums','Queue '+left+' more chord'+(left===1?'':'s'),Math.ceil(14-position)+' beats','alert');
-   return cue('Ending queued','Repeat your groove','Bar 3')
+ if(level===levels.easy){
+  const bar=Math.floor(position/4);
+  const tag='Bar '+(bar+1)+' / 8';
+  if(bar<2)return cue(tag+' · Drums','Follow the glow','68 BPM');
+  if(bar<4)return cue(tag+' · Drums','Keep the beat',bar===3?'Add melody next':'');
+  if(bar<7){
+   const notes=[melody[bar*4+1],melody[bar*4+3]].map(id=>letters[id]);
+   return cue(tag+' · Melody','Play '+notes.join(' · '),'Beats 2 & 4','alert')
   }
-  if(position<14.4)return cue('Bar 4 · Melody','Play G · E · C','Beats 1 2 3','alert');
-  return cue('Final bar','Let it ring','');
+  return cue(tag+' · Drums','Finish the groove','')
  }
  const {when,title}=challenge;
  if(position>=when-4&&position<when+.31){
@@ -214,37 +245,38 @@ function harmony(seq){
   if(id==null)continue;
   if(!(used&(1<<id))){used|=1<<id;distinct++}
   const prev=seq[i-1];
-  if(i===4&&prev===4&&id===0)cadence=60;
-  else if(themeNext[prev]===id)links+=20;
-  if(i in melody&&[0,2,4].includes((melody[i]-id+7)%7))fit+=10
+  if(i===4&&prev===4&&id===0)cadence=120;
+  else if(themeNext[prev]===id)links+=40;
+  for(let n=i*beatsPerChord;n<(i+1)*beatsPerChord;n++){
+   if(n in melody&&[0,2,4].includes((melody[n]-id+7)%7))fit+=10
+  }
  }
- const variety=distinct>=5?60:0;
+ const variety=distinct>=5?120:0;
  return {links,cadence,fit,distinct,variety,points:links+cadence+fit+variety}
 }
 
 function scoreHarmony(n){
- const start=n-n%8, id=queue[n], prev=queue[n-1];
+ const id=queue[n],prev=queue[n-1];
  const why=[];
  let gain=0;
- if(level.repeat){
-  const before=harmony(queue.slice(start,n));
-  const after=harmony(queue.slice(start,n+1));
-  results[start].harmony=after.points;
-  gain=after.points-before.points;
-  if(after.links>before.links)why.push('50s +20');
-  if(after.cadence>before.cadence)why.push('G → C +60');
-  if(after.fit>before.fit)why.push('Fit +10');
-  if(after.variety>before.variety)why.push('Variety +60')
- }else if(resolutions.includes(n)){
+ if(level===levels.easy){
+  const before=harmony(queue.slice(0,n));
+  const after=harmony(queue.slice(0,n+1));
+  gain=results[n*beatsPerChord].harmony=after.points-before.points;
+  if(after.links>before.links)why.push('50s +40');
+  if(after.cadence>before.cadence)why.push('G → C +120');
+  if(after.fit>before.fit)why.push('Fit +'+(after.fit-before.fit));
+  if(after.variety>before.variety)why.push('Variety +120')
+ }else if(level.goals[n]===0){
   results[n].change=prev===4&&id===0;
   gain=results[n].harmony=results[n].change?150:0;
   if(gain)why.push('Resolution')
  }
  if(!why.length){
-  if(resolutions.includes(n))why.push('Missed G → C');
+  if(level.goals[n]===0)why.push('Missed G → C');
   else if(id==null)why.push('Rest');
   else if(id===prev)why.push('Holding');
-  else why.push(n===start?'New phrase':'Free chord')
+  else why.push(n===0?'New phrase':'Free chord')
  }
  const panel=$('#liveScore');
  panel.dataset.grade=gain>=60?'high':gain>0?'mid':'neutral';
@@ -256,41 +288,41 @@ function scoreHarmony(n){
 }
 function previewScore(){
  const panel=$('#plan');
- panel.hidden=!level.repeat||current>=0;
+ panel.hidden=level===levels.home||current>=0;
  $('#liveScore').hidden=current<0;
  if(panel.hidden)return;
- const h=harmony(queue.slice(0,8));
- if(phase==='ready')$('#detail').textContent=h.points+' / 250';
+ const h=harmony(queue);
+ if(phase==='ready')$('#detail').textContent=h.points+' / 500';
  $('#links').textContent='50s +'+h.links;
  $('#required').textContent='G → C +'+h.cadence;
  $('#fit').textContent='Fit +'+h.fit;
- $('#variety').textContent=h.variety?'Variety +60':h.distinct+'/5 chords'
+ $('#variety').textContent=h.variety?'Variety +120':h.distinct+'/5 chords'
 }
 function meters(){
  const count=k=>results.filter(r=>r[k]===true).length;
  const harmony=results.reduce((sum,r)=>sum+(r.harmony||0),0);
- const percussion=level.repeat
-  ?results.reduce((sum,r)=>sum+(r.kick||0)+(r.snare||0),0)
+ const percussion=level===levels.easy
+  ?results.reduce((sum,r)=>sum+(r.drumPoints||0),0)
   :count('drum')*25;
  score=harmony+percussion+count('note')*50;
  $('#score').textContent=String(score).padStart(4,'0');
  $('#stars').textContent='★'.repeat(stars())+'☆'.repeat(3-stars());
- $('#cadence').textContent=level.repeat?'Chords '+harmony+'/500':'G → C  '+count('change')+'/2';
- $('#drums').textContent=level.repeat?'Drums '+percussion+'/200':'Drums '+count('drum')+'/16';
+ $('#cadence').textContent=level===levels.easy?'Chords '+harmony+'/500':'G → C  '+count('change')+'/2';
+ $('#drums').textContent=level===levels.easy?'Drums '+percussion+'/200':'Drums '+count('drum')+'/16';
  $('#melody').textContent='Melody  '+count('note')+'/6'
 }
 const drumPads={kick:$('#kick'),snare:$('#snare')};
 function drumAt(n){
- if(level.repeat)return ['kick',null,'snare',null][n%4];
- if(n===challenge.when&&current>=challenge.when-4)return challenge.swap||null;
- return level.drums[n]
+ if(challenge&&n===challenge.when&&current>=challenge.when-4)return challenge.swap||null;
+ return level.drums[(n+4)%4]
 }
 // Use the same audio-clock position as the playhead. Ease in before the
 // beat, peak on it, then fade out before the next cue starts.
 function lightDrums(at){
  const lead=.64, tail=.36;
  const n=Math.floor(at+lead);
- const key=n>=0&&n<total?drumAt(n):null;
+ const first=level===levels.easy?-4:0;
+ const key=n>=first&&n<total?drumAt(n):null;
  const distance=at<n?(n-at)/lead:(at-n)/tail;
  const light=(1+Math.cos(Math.PI*distance))/2;
  for(const id of ['kick','snare']){
@@ -300,7 +332,7 @@ function lightDrums(at){
 }
 function stopAnimation(){
  cancelAnimationFrame(frame);
- lightDrums(-1)
+ lightDrums(-5)
 }
 function tracks(only){
  cells.forEach(({num,note},n)=>{
@@ -323,41 +355,45 @@ function pulse(n){
  beats.forEach((el,i)=>el.classList.toggle('lit',n!=null&&i===(n+4)%4))
 }
 function grooveHit(key,n){
- const pass=results[n-n%8];
  const best=drumAt(n);
- const value=key===best?50:best?25:15;
- const previous=pass[key]||0;
- pass[key]=Math.max(previous,value);
- const gain=pass[key]-previous;
- feedback(gain?'+'+gain+' · '+key:'Best '+pass[key]+'/50',gain?'good':'');
+ if(!best)return;
+ const r=results[n],previous=r.drumPoints||0;
+ if(previous>=10){feedback('Already played');return}
+ const other=results[n%4===0?n+2:n-2];
+ // Either drum can arrive first. Award the pair bonus only on completion.
+ const value=key===best?10+(other.drumPoints>=10?5:0):5;
+ r.drumPoints=Math.max(previous,value);
+ const gain=r.drumPoints-previous;
+ feedback(gain?'+'+gain+' · '+key:'Already played',gain?'good':'');
  meters()
 }
 function drawQueue(){
  previewScore();
  const start=startIndex(),end=limit();
  let count=0,firstEmpty=-1;
- cells.forEach(({slot},n)=>{
-  const id=queue[n],filled=id!=null,join=filled&&queue[n-1]===id;
+ slots.forEach((slot,n)=>{
+  const id=queue[n],filled=id!=null,join=filled&&beatsPerChord===1&&queue[n-1]===id;
   if(n>=start&&n<end){
    if(filled)count++;
    else if(firstEmpty<0)firstEmpty=n
   }
-  slot.className='slot'+(filled?' filled':'')+(join?' join':'')+(filled&&queue[n+1]===id?' extend':'')+(selected===n?' selected':'')+(n in goals?' goal':'');
-  if(n in goals)slot.dataset.goal=names[goals[n]];
+  slot.className='slot'+(filled?' filled':'')+(join?' join':'')+(filled&&beatsPerChord===1&&queue[n+1]===id?' extend':'')+(selected===n?' selected':'')+(n in level.goals?' goal':'');
+  if(n in level.goals)slot.dataset.goal=names[level.goals[n]];
   slot.style.setProperty('--pad',colors[id]||'transparent');
-  const guide=level.repeat&&n>=14&&queue[n-8]!=null&&n<end;
-  const label=filled?(join&&n>Math.max(0,current)?'':names[id]):guide?names[queue[n-8]]:'+';
-  slot.classList.toggle('suggested',!!guide&&!filled);
+  const label=filled?(join&&n>Math.max(0,current)?'':names[id]):'+';
   if(slot.textContent!==label)slot.textContent=label;
   slot.disabled=n<start||n>=end;
-  slot.setAttribute('aria-label','Bar '+(1+Math.floor(n/4))+' beat '+(1+n%4)+' · '+(names[id]||'empty'))
+  slot.setAttribute('aria-label',slotName(n)+' · '+(names[id]||'empty'))
  });
- if(firstEmpty>=0&&selected===null)cells[firstEmpty].slot.classList.add('next');
+ if(firstEmpty>=0&&selected===null)slots[firstEmpty].classList.add('next');
  $('#starter').hidden=phase!=='ready'||count!==0;
  const full=end>start&&firstEmpty<0;
  $('#capacity').textContent=full?'FULL':count+' / '+(end-start);
  $('#capacity').classList.toggle('full',full);
  $('#undo').disabled=$('#clear').disabled=!count
+}
+function slotName(n){
+ return level===levels.easy?'Bar '+(n+1):'Bar '+(1+Math.floor(n/4))+' · Beat '+(n%4+1)
 }
 function select(n){
  syncClock();
@@ -372,10 +408,10 @@ function enqueue(id){
   n=startIndex();
   while(n<limit()&&queue[n]!=null)n++
  }
- if(n>=limit()||n<startIndex()){feedback(current===total-1?'Final beat':'Full · tap a slot to edit','warn');return}
+ if(n>=limit()||n<startIndex()){feedback(startIndex()===queue.length?'Last chord':'Full · tap a slot to edit','warn');return}
  queue[n]=id;selected=null;schedule();drawQueue();
- cells[n].slot.animate([{filter:'brightness(1.7)'},{filter:'brightness(1)'}],{duration:190});
- feedback(names[id]+' · Bar '+(1+Math.floor(n/4))+' · Beat '+(n%4+1))
+ slots[n].animate([{filter:'brightness(1.7)'},{filter:'brightness(1)'}],{duration:190});
+ feedback(names[id]+' · '+slotName(n))
 }
 function remove(clear){
  syncClock();
@@ -391,19 +427,20 @@ function strike(key,lag=0){
  if(phase!=='playing')return;
  const at=(pressed-epoch)/beat,n=Math.round(at);
  const delta=(at-n)*beat;
+ if(level===levels.easy&&n<0)return;
  if(n<0||n>=total||Math.abs(delta)>tolerance){
   const text=delta<0?'Early':'Late';
   feedback(text,'warn');return
  }
  const r=results[n];
  if(typeof key==='string'){
-  if(level.repeat){grooveHit(key,n);return}
+  if(level===levels.easy){grooveHit(key,n);return}
   if(r.drumPressed){feedback('Already played');return}
   r.drumPressed=true;
   r.drum=key===drumAt(n);
   feedback(r.drum?'+25 drums':'Try another beat',r.drum?'good':'warn')
  }else{
-  if(!(n in melody)||r.note===true||(!level.repeat&&r.notePressed))return;
+  if(!(n in melody)||r.note===true||(level===levels.home&&r.notePressed))return;
   r.notePressed=true;
   r.note=melody[n]===key;
   feedback(r.note?'+50 melody':'Wrong note',r.note?'good':'warn');
@@ -413,13 +450,11 @@ function strike(key,lag=0){
 }
 function beginBeat(n){
  current=n;
- // Easy Groove echoes six beats, leaving two for the player to finish.
- if(n<level.repeat){
-  queue[n+8]=queue[n];
-  schedule()
+ if(n%beatsPerChord===0){
+  const slot=n/beatsPerChord;
+  if(selected!==null&&selected<=slot)selected=null;
+  scoreHarmony(slot)
  }
- if(selected!==null&&selected<=n)selected=null;
- scoreHarmony(n);
  $('#bar').textContent='Bar '+(Math.floor(n/4)+1);
  meters();
  drawQueue();tracks();
@@ -434,7 +469,7 @@ function syncClock(){
  const due=Math.min(total-1,Math.floor(position-tolerance/beat));
  while(closed<due){
   const i=++closed,r=results[i];
-  if(!level.repeat&&r.drum===undefined)r.drum=!!challenge.skip&&i===challenge.when;
+  if(level===levels.home&&r.drum===undefined)r.drum=!!challenge.skip&&i===challenge.when;
   if(i in melody&&r.note===undefined)r.note=false;
   meters();tracks(i)
  }
@@ -451,7 +486,7 @@ function toggle(){
  unlock();
  if(phase==='playing'){
   syncClock();if(phase==='ended')return;
-  phase='paused';stopAnimation();silence();showCue();$('#play').textContent='▶︎ Play';return
+  phase='paused';setOverview();stopAnimation();silence();showCue();$('#play').textContent='▶︎ Play';return
  }
  if(phase==='ended')retry()
  silence();
@@ -462,7 +497,7 @@ function toggle(){
  }
  epoch=(audio?audio.currentTime:clock())-position*beat;
  $('#puzzle').disabled=true;
- phase='playing';schedule();drawQueue();$('#play').textContent='II Pause';animate()
+ phase='playing';setOverview();scheduleCountIn();schedule();drawQueue();$('#play').textContent='II Pause';animate()
 }
 function end(){
  silence();phase='ended';stopAnimation();
@@ -471,24 +506,28 @@ function end(){
  $('#rating').textContent=['Keep practicing','Good','Very good','Excellent'][stars()];
  $('#earned').textContent=$('#stars').textContent;
  $('#summary').textContent=score+' / 1000 · '+['cadence','drums','melody'].map(id=>$('#'+id).textContent).join(' · ');
- $('#recap').hidden=!level.repeat;
- if(level.repeat){
-  const first=results[0].harmony||0,last=results[8].harmony||0;
-  $('#recap').textContent='Loops '+first+' + '+last+' · '+(score>=950?'Excellent!':(level.stars[stars()]-score)+' to next star')
+ $('#recap').hidden=level===levels.home;
+ if(level===levels.easy){
+  $('#recap').textContent=score>=950?'Excellent!':(level.stars[stars()]-score)+' to next star'
  }
  $('#finish').hidden=false
 }
 function chooseLevel(){
  level=levels[$('#puzzle').value];
+ total=level.bars*4;
+ beatsPerChord=level.beatsPerChord;
+ melody=level.melody;
+ buildTimeline();
  beat=60/level.bpm;
  tolerance=level.tolerance;
  document.title='Beat Shift · '+level.name;
  $('#resultTitle').textContent=level.name+' · Results';
  $('#levelTitle').textContent=level.name;
- $('#easyGuide').hidden=$('#easyDrums').hidden=!level.repeat;
- $('#homeDrums').hidden=$('#homeHarmony').hidden=level.repeat;
- $('#themeGuide').hidden=!level.repeat;
- $('#again').textContent=level.repeat?'Edit & retry':'Play again';
+ $('#melodyGuide').textContent=level===levels.easy?'In bars 5–7, play the yellow notes between drum hits.':'Play G, E, C in bars 2 and 4.';
+ $('#easyGuide').hidden=$('#easyDrums').hidden=level===levels.home;
+ $('#homeDrums').hidden=$('#homeHarmony').hidden=level===levels.easy;
+ $('#themeGuide').hidden=level===levels.home;
+ $('#again').textContent=level===levels.easy?'Edit & retry':'Play again';
  $('#thresholds').textContent=level.stars.join(' / ');
  round=0;
  reset()
@@ -496,19 +535,19 @@ function chooseLevel(){
 function reset(){
  stopAnimation();silence();
  phase='ready';closed=current=-1;position=0;selected=null;
- queue=Array(total).fill(null);
+ queue=Array(slots.length).fill(null);
 
  results=Array.from({length:total},()=>({}));
- challenge=level.repeat?null:challenges[round%challenges.length];
+ challenge=level===levels.easy?null:challenges[round%challenges.length];
  $('#puzzle').disabled=false;
  $('#finish').hidden=true;$('#play').textContent='▶︎ Play';
- $('#bar').textContent='Bar 1';$('#scroll').style.transform='';
+ setOverview();$('#scroll').style.transform='';
  pulse(null);
  feedback('');readout='';showCue();meters();drawQueue();tracks()
 }
 $('#puzzle').onchange=()=>{chooseLevel();$('#puzzle').blur()};
 $('#starter').onclick=()=>{
- const example=level.repeat?[0,5,3,4,0,0,0,0]:[0,0,3,4,0,0];
+ const example=level===levels.easy?[0,5,3,4,0,5,3,4]:[0,0,3,4,0,0];
  queue.splice(0,example.length,...example);
  selected=null;drawQueue();feedback('Example loaded')
 };
@@ -517,7 +556,7 @@ $('#reset').onclick=reset;
 function retry(){
  const first=queue.slice(0,8);
  round++;reset();
- if(level.repeat){queue.splice(0,8,...first);drawQueue()}
+ if(level===levels.easy){queue.splice(0,8,...first);drawQueue()}
 }
 $('#again').onclick=retry;
 $('#undo').onclick=()=>remove(false);
