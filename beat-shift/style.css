@@ -130,3 +130,18 @@ dialog b{color:#ffdc76}
  #earned{font-size:8cqw}
  #again{font-size:4cqw;padding:2cqw 5cqw}
 }
+.keys,.pad{touch-action:none}
+.slot.next{border:2px solid #6affdb;color:#75ffe1;background:#15413f}
+.slot.selected{background:#296560;color:white}
+#capacity.full,#feedback.warn{color:#a53112}
+#feedback.good{color:#00634c}
+#feedback{font-variant-numeric:tabular-nums}
+#starter{margin-left:auto;background:#20384a;color:#c9fff3}
+#starter[hidden]{display:none}
+#starter:not([hidden])+#undo{margin-left:0}
+#starter:not([hidden])~button:disabled{display:none}
+@container console (max-width:675px){
+ .caption button{min-height:7.6cqw}
+ .pad.down{filter:brightness(1.25);transform:translateY(.7cqw)}
+ .caption{height:9.4cqw}
+}
