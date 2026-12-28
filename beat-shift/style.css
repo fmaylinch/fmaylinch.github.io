@@ -34,7 +34,7 @@ section{position:relative;background:radial-gradient(ellipse at 40% -50%,#143645
 #meters{justify-content:space-between;font-size:2.15cqw;margin:1.1cqw 0 1.5cqw;color:#8ef7de}
 #meters span:last-child{color:#ffdf71}
 #meters span:nth-child(2){color:#ff8bbc}
-.grid{position:relative;display:grid;grid-template-columns:12% 1fr;--rows:2.6cqw 6.2cqw repeat(3,3.8cqw)}
+.grid{position:relative;display:grid;grid-template-columns:12% 1fr;--rows:2.6cqw 6.2cqw 3.8cqw}
 .labels{display:grid;grid-template-rows:var(--rows);align-items:center;font-size:2.25cqw}
 .labels b{font-weight:400;font-size:2cqw;color:#9daec2}
 .labels span:nth-child(2){color:#74ffe3}
@@ -107,7 +107,7 @@ dialog b{color:#ffdc76}
  #stars{font-size:5cqw;letter-spacing:0}
  #score{font-size:6.5cqw}
  #meters{font-size:3.5cqw;margin:2.4cqw 0}
- .grid{grid-template-columns:16% 1fr;--rows:5cqw 10cqw repeat(3,6.6cqw)}
+ .grid{grid-template-columns:16% 1fr;--rows:5cqw 10cqw 6.6cqw}
  .labels,.cell{font-size:3.8cqw}
  .labels b{font-size:3.4cqw}
  #cursor{left:21.25%;top:4.3cqw;width:.44cqw}
@@ -146,4 +146,50 @@ dialog b{color:#ffdc76}
  .caption button{min-height:7.6cqw}
  .pad.down{filter:brightness(1.25);transform:translateY(.7cqw)}
  .caption{height:9.4cqw}
+}
+#plan:not([hidden]){display:flex;width:100%;margin:1cqw 0 0;padding:.6cqw .8cqw;background:#162c40;color:#eff3ff;border-radius:.5cqw;justify-content:space-between;font-size:2cqw;line-height:1.1;text-transform:uppercase;text-align:left}
+#planLabel,#plan b{color:#66ffdf}
+#plan b{border:1px solid currentColor;width:1em;text-align:center;border-radius:50%}
+.slot.suggested{color:#a7bcd6;background:#2c384f85}
+#themeGuide ul{padding-left:1.2em}
+#themeGuide li{margin:.5em 0}
+#recap{font-size:2.1cqw}
+main{width:min(100%,120dvh,1200px)}
+@container console (max-width:675px){
+ #plan:not([hidden]){font-size:3.26cqw;padding:1.4cqw .7cqw;margin-top:1.6cqw}
+ #recap{font-size:3.8cqw}
+ #finish:not([hidden]){gap:2.3cqw}
+}
+
+#plan[hidden]{display:none}
+#rhythm{display:grid;grid-template-columns:1fr 30% 1fr;gap:1cqw;margin-top:1.15cqw;align-items:center}
+.read{--light:#879bb7;display:grid;grid-template-columns:1fr auto auto;gap:.45cqw 1cqw;align-items:center;padding:.74cqw 1.1cqw;border:1px solid #ff8d295e;border-radius:.65cqw;background:#ff8d2912;font-size:2.35cqw;color:#ff983d}
+.read:last-child{border-color:#ff509568;color:#ff75af;background:#ff509511}
+.read span{color:#d0dbe8;font-size:2.16cqw}
+.read output{color:var(--light);font:inherit;grid-column:3;grid-row:1}
+.read[data-rating=high]{--light:#68ffbf}
+.read[data-rating=mid]{--light:#ffe266}
+.read[data-rating=low]{--light:#ff9e59}
+.read[data-rating=miss]{--light:#ff7f8e}
+.meter{grid-column:1/-1;height:.68cqw;background:linear-gradient(to right,var(--light) var(--level),#48556a var(--level));mask:repeating-linear-gradient(90deg,black 0 8.6%,transparent 8.6% 10%)}
+#pulse{display:flex;justify-content:space-around;align-items:center}
+#pulse i{display:grid;place-items:center;font:normal 2.5cqw/1 Pixel,monospace;width:4.4cqw;aspect-ratio:1;border-radius:50%;color:#bad0e4;background:#1a3043}
+#pulse i.lit{background:#75ffdd;color:#101424;box-shadow:0 0 1.15cqw #64ffe780}
+@container console (max-width:675px){
+ #rhythm{margin-top:2cqw;grid-template-columns:1fr 31% 1fr}
+ .read{grid-template-columns:1fr auto;gap:.45cqw;font-size:4cqw;padding:1cqw 1.7cqw}
+ .read span{grid-column:1/-1;font-size:3.65cqw}
+ .read output{grid-column:2}
+ .meter{height:1.1cqw}
+ #pulse i{font-size:4cqw;width:6.25cqw}
+}
+
+#liveScore:not([hidden]){display:grid;grid-template-columns:12% 1fr 12%;align-items:center;margin-top:1cqw;padding:.6cqw .8cqw;background:#162c40;color:#eff3ff;border-radius:.5cqw;font-size:2cqw;line-height:1.1;text-align:center;box-shadow:inset .45cqw 0 var(--signal)}
+#liveScore[data-grade=neutral]{--signal:#adbed2}
+#liveScore[data-grade=mid]{--signal:#ffe266}
+#liveScore[data-grade=high]{--signal:#68ffbf;background:#103838}
+#playingChord,#gain{color:var(--signal);font-weight:400;font-size:1.3em;line-height:.84}
+#playingChord{text-transform:none}
+@container console (max-width:675px){
+ #liveScore:not([hidden]){font-size:3.26cqw;padding:1.4cqw .7cqw;margin-top:1.6cqw}
 }
