@@ -10,7 +10,7 @@ const stripes=chordTones.map((tones,root)=>{
  const rows=colors.map((color,n)=>{
   let fill=n%2?'#454e5c':'#57606e';
   if(n===root)fill=color;
-  else if(tones.includes(n))fill='color-mix(in srgb,'+color+' 60%,#697483)';
+  else if(tones.includes(n))fill='color-mix(in srgb,'+color+' 30%,#747c89)';
   return fill+' '+(100*n/7)+'% '+(100*(n+1)/7)+'%'
  });
  return 'linear-gradient('+rows.join(',')+')'
