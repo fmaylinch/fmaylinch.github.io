@@ -1,7 +1,40 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const letters='CDEFGAB', names=['C','Dm','Em','F','G','Am','B°'];
-const colors=['#27edcf','#51baff','#40e68a','#bd89ff','#ff7374','#ffd155','#ff8adc'];
+// In C major: cool tonic colors, lime/gold for preparation, coral/pink for tension.
+const colors=['#2be4bd','#b3e955','#52afff','#ffcf39','#ff714b','#be98ff','#ff60ac'];
+// Keep the octave for synthesis and fold each note into a fixed C–B row for display.
+const triads=names.map((_,root)=>[root,root+2,root+4]);
+const chordTones=triads.map(chord=>chord.map(n=>n%7));
+const stripes=chordTones.map(tones=>{
+ const rows=colors.map((color,n)=>{
+  const fill=tones.includes(n)?color:(n%2?'#454e5c':'#57606e');
+  return fill+' '+(100*n/7)+'% '+(100*(n+1)/7)+'%'
+ });
+ return 'linear-gradient('+rows.join(',')+')'
+});
+function paintChord(el,id){
+ el.style.setProperty('--pad',colors[id]||'transparent');
+ el.style.setProperty('--stripes',stripes[id]||'none')
+}
+function colorHint(el,text){
+ el.replaceChildren();
+ for(const [i,part] of text.split(/(\b[A-G]m?\b°?)/g).entries()){
+  if(!part)continue;
+  if(i%2===0){el.append(part);continue}
+  const accent=document.createElement('span');
+  accent.textContent=part;
+  accent.style.color=colors[letters.indexOf(part[0])];
+  el.append(accent)
+ }
+}
+for(const [n,letter] of [...letters].entries()){
+ const key=document.createElement('span');
+ key.textContent=letter;
+ key.style.backgroundColor=colors[n];
+ $('#noteKey').append(key)
+}
+colorHint($('#roles'),'C is home. G is the dominant and pulls toward C. B° is diminished and adds tension.');
 const melodyKeys='ASDFGHJ', semitones=[0,2,4,5,7,9,11];
 const levels={
  easy:{
@@ -73,7 +106,7 @@ function triad(id,start){
  env.gain.setValueAtTime(0,start);
  env.gain.linearRampToValueAtTime(.17,start+.006);
  env.gain.setTargetAtTime(.1,start+.01,.18);
- const parts=[id,id+2,id+4].map(n=>{
+ const parts=triads[id].map(n=>{
   const osc=audio.createOscillator();
   osc.type='triangle';osc.frequency.value=261.626*2**(semitones[n%7]/12)*(n>=7?2:1);
   osc.connect(env);osc.start(start);return osc
@@ -128,6 +161,7 @@ function cell(row,n,kind,tag='div'){
 }
 function buildTimeline(){
  $('#scroll').replaceChildren();
+ $('#scroll').classList.toggle('compact',beatsPerChord===1);
  cells.length=slots.length=0;
  for(let n=0;n<total;n++){
   const num=cell(1,n,'cell'+(n%4?'':' first'));
@@ -135,6 +169,11 @@ function buildTimeline(){
   if(n%beatsPerChord===0){
    const i=n/beatsPerChord,slot=cell(2,n,'slot','button');
    slot.style.gridColumnEnd='span '+beatsPerChord;
+   slot.append(document.createElement('span'));
+   if(i in level.goals){
+    slot.dataset.goal=names[level.goals[i]];
+    slot.style.setProperty('--goal',colors[level.goals[i]])
+   }
    slot.onpointerdown=e=>{
     if(e.button===0){e.preventDefault();select(i)}
    };
@@ -142,7 +181,7 @@ function buildTimeline(){
    slots.push(slot)
   }
   const note=cell(3,n,'cell target');
-  note.style.setProperty('--pad','#ffdf67');
+  if(n in melody)note.style.setProperty('--pad',colors[melody[n]]);
   note.append(document.createElement('span'));
   cells.push({num,note})
  }
@@ -179,8 +218,16 @@ for(let i=0;i<14;i++){
  const el=document.createElement('button');
  el.className='pad';
  const isChord=i<7,key=isChord?i:i-7;
- el.innerHTML='<small>'+(isChord?i+1:melodyKeys[key])+'</small>'+(isChord?names[key]:letters[key]);
- if(isChord)el.style.setProperty('--pad',colors[key]);
+ if(isChord){
+  paintChord(el,key);
+  const tones=chordTones[key].map(n=>letters[n]).join(' · ');
+  el.title=names[key]+' — '+tones;
+  el.setAttribute('aria-label',el.title+', key '+(key+1));
+  el.innerHTML='<span><small>'+(key+1)+'</small>'+names[key]+'</span>'
+ }else{
+  el.style.setProperty('--pad',colors[key]);
+  el.innerHTML='<small>'+melodyKeys[key]+'</small>'+letters[key]
+ }
  $(isChord?'#chords':'#notes').append(el);
  pad(el,lag=>isChord?enqueue(key):strike(key,lag))
 }
@@ -206,7 +253,7 @@ function cue(tag,message,detail,style=''){
  if(next===readout)return;
  readout=next;
  $('#call').className=style;
- $('#tag').textContent=tag;$('#prompt').textContent=message;$('#detail').textContent=detail
+ $('#tag').textContent=tag;colorHint($('#prompt'),message);colorHint($('#detail'),detail)
 }
 function showCue(){
  if(phase==='ready')return level===levels.easy
@@ -253,7 +300,7 @@ function harmony(seq){
   if(i===4&&prev===4&&id===0)cadence=120;
   else if(themeNext[prev]===id)links+=40;
   for(let n=i*beatsPerChord;n<(i+1)*beatsPerChord;n++){
-   if(n in melody&&[0,2,4].includes((melody[n]-id+7)%7))fit+=10
+   if(n in melody&&chordTones[id].includes(melody[n]))fit+=10
   }
  }
  const variety=distinct>=5?120:0;
@@ -286,7 +333,8 @@ function scoreHarmony(n){
  const panel=$('#liveScore');
  panel.dataset.grade=gain>=60?'high':gain>0?'mid':'neutral';
  $('#playingChord').textContent=names[id]||'—';
- $('#reason').textContent=why.join(' · ');
+ $('#playingChord').style.color=colors[id]||'';
+ colorHint($('#reason'),why.join(' · '));
  $('#gain').textContent='+'+gain;
  panel.hidden=false;
  panel.animate([{filter:'brightness(1.7)'},{filter:'brightness(1)'}],{duration:220})
@@ -299,7 +347,7 @@ function previewScore(){
  const h=harmony(queue);
  if(phase==='ready')$('#detail').textContent=h.points+' / 500';
  $('#links').textContent='50s +'+h.links;
- $('#required').textContent='G → C +'+h.cadence;
+ colorHint($('#required'),'G → C +'+h.cadence);
  $('#fit').textContent='Fit +'+h.fit;
  $('#variety').textContent=h.variety?'Variety +120':h.distinct+'/5 chords'
 }
@@ -383,12 +431,11 @@ function drawQueue(){
    else if(firstEmpty<0)firstEmpty=n
   }
   slot.className='slot'+(filled?' filled':'')+(join?' join':'')+(filled&&beatsPerChord===1&&queue[n+1]===id?' extend':'')+(selected===n?' selected':'')+(n in level.goals?' goal':'');
-  if(n in level.goals)slot.dataset.goal=names[level.goals[n]];
-  slot.style.setProperty('--pad',colors[id]||'transparent');
+  paintChord(slot,id);
   const label=filled?(join&&n>Math.max(0,current)?'':names[id]):'+';
-  if(slot.textContent!==label)slot.textContent=label;
+  if(slot.firstChild.textContent!==label)slot.firstChild.textContent=label;
   slot.disabled=n<start||n>=end;
-  slot.setAttribute('aria-label',slotName(n)+' · '+(names[id]||'empty'))
+  slot.setAttribute('aria-label',slotName(n)+' · '+(names[id]||'empty')+(slot.dataset.goal?' · target '+slot.dataset.goal:''))
  });
  if(firstEmpty>=0&&selected===null)slots[firstEmpty].classList.add('next');
  $('#starter').hidden=phase!=='ready'||count!==0;
@@ -528,7 +575,7 @@ function chooseLevel(){
  document.title='Beat Shift · '+level.name;
  $('#resultTitle').textContent=level.name+' · Results';
  $('#levelTitle').textContent=level.name;
- $('#melodyGuide').textContent=level===levels.easy?'In bars 5–7, play the yellow notes between drum hits.':'Play G, E, C in bars 2 and 4.';
+ $('#melodyGuide').textContent=level===levels.easy?'In bars 5–7, play the colored notes between drum hits.':'Play G, E, C in bars 2 and 4.';
  $('#easyGuide').hidden=$('#easyDrums').hidden=level===levels.home;
  $('#homeDrums').hidden=$('#homeHarmony').hidden=level===levels.easy;
  $('#themeGuide').hidden=level===levels.home;
