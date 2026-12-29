@@ -6,9 +6,11 @@ const colors=['#2be4bd','#b3e955','#52afff','#ffcf39','#ff714b','#be98ff','#ff60
 // Keep the octave for synthesis and fold each note into a fixed C–B row for display.
 const triads=names.map((_,root)=>[root,root+2,root+4]);
 const chordTones=triads.map(chord=>chord.map(n=>n%7));
-const stripes=chordTones.map(tones=>{
+const stripes=chordTones.map((tones,root)=>{
  const rows=colors.map((color,n)=>{
-  const fill=tones.includes(n)?color:(n%2?'#454e5c':'#57606e');
+  let fill=n%2?'#454e5c':'#57606e';
+  if(n===root)fill=color;
+  else if(tones.includes(n))fill='color-mix(in srgb,'+color+' 60%,#697483)';
   return fill+' '+(100*n/7)+'% '+(100*(n+1)/7)+'%'
  });
  return 'linear-gradient('+rows.join(',')+')'
