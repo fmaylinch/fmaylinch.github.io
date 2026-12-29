@@ -8,9 +8,9 @@ const triads=names.map((_,root)=>[root,root+2,root+4]);
 const chordTones=triads.map(chord=>chord.map(n=>n%7));
 const stripes=chordTones.map((tones,root)=>{
  const rows=colors.map((color,n)=>{
-  let fill=n%2?'#454e5c':'#57606e';
+  let fill='#484c54';
   if(n===root)fill=color;
-  else if(tones.includes(n))fill='color-mix(in srgb,'+color+' 30%,#747c89)';
+  else if(tones.includes(n))fill='color-mix(in srgb,'+color+' 20%,#808389)';
   return fill+' '+(100*n/7)+'% '+(100*(n+1)/7)+'%'
  });
  return 'linear-gradient('+rows.join(',')+')'
